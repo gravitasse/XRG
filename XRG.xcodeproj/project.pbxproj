@@ -71,6 +71,7 @@
 		802223327FAD6C0EA7DE1DCA /* XRGStatusItemController.m in Sources */ = {isa = PBXBuildFile; fileRef = FBEAD0B9AB6C5B2FBE2B5C1C /* XRGStatusItemController.m */; };
 		A1B2C3D4E5F60718293A4B03 /* XRGLoginItem.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B02 /* XRGLoginItem.m */; };
 		A1B2C3D4E5F60718293A4B05 /* ServiceManagement.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B04 /* ServiceManagement.framework */; };
+		A1B2C3D4E5F60718293A4B08 /* XRGWindowFrame.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B07 /* XRGWindowFrame.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -195,6 +196,8 @@
 		A1B2C3D4E5F60718293A4B01 /* XRGLoginItem.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGLoginItem.h; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B02 /* XRGLoginItem.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGLoginItem.m; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B04 /* ServiceManagement.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ServiceManagement.framework; path = System/Library/Frameworks/ServiceManagement.framework; sourceTree = SDKROOT; };
+		A1B2C3D4E5F60718293A4B06 /* XRGWindowFrame.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGWindowFrame.h; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B07 /* XRGWindowFrame.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGWindowFrame.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -380,6 +383,8 @@
 			children = (
 				A1B2C3D4E5F60718293A4B01 /* XRGLoginItem.h */,
 				A1B2C3D4E5F60718293A4B02 /* XRGLoginItem.m */,
+				A1B2C3D4E5F60718293A4B06 /* XRGWindowFrame.h */,
+				A1B2C3D4E5F60718293A4B07 /* XRGWindowFrame.m */,
 				273ECEE815740EAF00E65D82 /* NSStringUtil.h */,
 				273ECEE915740EAF00E65D82 /* NSStringUtil.m */,
 				273ECEEA15740EAF00E65D82 /* XRGDataSet.h */,
@@ -521,6 +526,7 @@
 				273ECEFA15740EAF00E65D82 /* XRGAppDelegate.m in Sources */,
 				0F29442AB3B6DFEDFB69ADB4 /* XRGUpdateChecker.m in Sources */,
 				A1B2C3D4E5F60718293A4B03 /* XRGLoginItem.m in Sources */,
+				A1B2C3D4E5F60718293A4B08 /* XRGWindowFrame.m in Sources */,
 				273ECEFB15740EAF00E65D82 /* XRGPrefController.m in Sources */,
 				27AB7CFE2558F031002F6773 /* XRGSensorViewController.m in Sources */,
 				273ECEFD15740EAF00E65D82 /* XRGGraphWindow.m in Sources */,

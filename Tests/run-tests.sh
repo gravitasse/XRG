@@ -8,3 +8,8 @@ clang -fobjc-arc -framework Cocoa \
     Tests/XRGVersionCompareTests.m Controllers/XRGUpdateChecker.m \
     -o "$out/XRGVersionCompareTests"
 "$out/XRGVersionCompareTests"
+clang -fobjc-arc -framework Cocoa \
+    -I Utility \
+    Tests/XRGWindowFrameTests.m Utility/XRGWindowFrame.m \
+    -o "$out/XRGWindowFrameTests"
+"$out/XRGWindowFrameTests"

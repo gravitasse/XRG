@@ -25,6 +25,7 @@
 //
 
 #import "XRGGraphWindow.h"
+#import "XRGWindowFrame.h"
 #import "XRGUpdateChecker.h"
 #import "XRGCompat.h"
 #import "XRGThemes.h"
@@ -39,7 +40,9 @@ bool systemJustWokeUp;
 io_object_t powerConnection;
 void sleepNotification(void *refcon, io_service_t service, natural_t messageType, void *messageArgument);
 
-@implementation XRGGraphWindow
+@implementation XRGGraphWindow {
+    NSString *savedFrameAtLaunch;   // the autosaved frame as it was before the nib loaded
+}
 
 ///// Initialization Methods /////
 
@@ -53,6 +56,25 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     [super awakeFromNib];
     // The nib sets hasShadow after init, over the saved setting, so apply it again.
     [self setHasShadow:self.appSettings.dropShadow];
+    [self restoreFrameSavedAtLaunch];
+}
+
+// AppKit applies the autosaved frame ("xrg_window") while the nib loads, but with more than one
+// display it moves the window to the active display, so a window saved on another screen (or tiled
+// there) came back on the main one.  Put it back where it was saved if that is still on a screen.
+- (void)restoreFrameSavedAtLaunch {
+    NSRect saved = XRGFrameFromSavedFrameString(savedFrameAtLaunch);
+    savedFrameAtLaunch = nil;
+    NSMutableArray<NSValue *> *screens = [NSMutableArray array];
+    for (NSScreen *screen in [NSScreen screens]) [screens addObject:[NSValue valueWithRect:screen.frame]];
+    if (XRGFrameIsRestorable(saved, screens)) {
+        if (!NSEqualRects(saved, self.frame)) [self setFrame:saved display:NO];
+    }
+    else if (!XRGFrameIsRestorable(self.frame, screens)) {
+        // Saved on a display that isn't connected now, and AppKit left it off screen: bring it back.
+        NSScreen *screen = [NSScreen mainScreen] ?: [NSScreen screens].firstObject;
+        if (screen) [self setFrame:XRGFrameMovedInside(self.frame, screen.visibleFrame) display:NO];
+    }
 }
 
 - (instancetype)initWithContentRect:(NSRect)contentRect styleMask:(NSWindowStyleMask)aStyle backing:(NSBackingStoreType)bufferingType defer:(BOOL)flag {
@@ -71,6 +93,9 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 		
 		// Get the User Defaults object
 		NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];    
+
+		// Read the saved frame before the nib's autosave name gets to move and overwrite it.
+		savedFrameAtLaunch = [defs stringForKey:@"NSWindow Frame xrg_window"];
 		
 		// Set variables from the user defaults
 		[self setupSettingsFromDictionary:[defs dictionaryRepresentation]];
@@ -80,10 +105,14 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 		IONotificationPortRef thePortRef;
 		io_object_t notifier;
         
-        // XRG moves and resizes itself (see sendEvent:), so the system's own window dragging and
-        // edge resizing are turned off and can't fight with it.
-        [self setMovable:NO];
-        self.styleMask &= ~NSWindowStyleMaskResizable;
+        // XRG moves and resizes itself with the mouse (see sendEvent:, which consumes every drag on
+        // an edge or corner, and isMovableByWindowBackground, which is NO).  The window must still
+        // report itself as movable and resizable, though: macOS 15's Window > Fill, Center and
+        // Move & Resize items (and Zoom) are only enabled for windows that are.  Full screen makes
+        // no sense for a borderless monitor window, so it stays unavailable.
+        [self setMovable:YES];
+        self.styleMask |= NSWindowStyleMaskResizable;
+        self.collectionBehavior |= NSWindowCollectionBehaviorFullScreenNone;
 
 		powerConnection = IORegisterForSystemPower(NULL, &thePortRef, sleepNotification, &notifier );
 
@@ -1001,6 +1030,25 @@ static NSString *XRGSensorKeyFromSender(id sender) {
 // Custom windows that use the NSBorderlessWindowMask can't become key by default.
 - (BOOL) canBecomeKeyWindow {
     return YES;
+}
+
+// While the window is collapsed to its title bar, moving it is fine but the system's resize and
+// tiling commands (Zoom, Fill, Move & Resize > Left, ...) would stretch the collapsed bar, so they
+// are disabled until it is expanded again.
+- (BOOL)validateMenuItem:(NSMenuItem *)item {
+    if (self.minimized && [XRGGraphWindow isResizeCommand:item.action]) return NO;
+    return [super validateMenuItem:item];
+}
+
+- (BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item {
+    if (self.minimized && [XRGGraphWindow isResizeCommand:item.action]) return NO;
+    return [super validateUserInterfaceItem:item];
+}
+
++ (BOOL)isResizeCommand:(SEL)action {
+    if (action == @selector(performZoom:) || action == @selector(zoom:)) return YES;
+    // macOS 15's tiling commands (Fill, Left, Top Right, Return to Previous Size, ...) all start with "_zoom".
+    return [NSStringFromSelector(action) hasPrefix:@"_zoom"] && ![NSStringFromSelector(action) isEqualToString:@"_zoomCenter:"];
 }
 
 - (void)performClose:(id)sender {
