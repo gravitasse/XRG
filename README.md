@@ -1,108 +1,148 @@
 XRG
 ===
 
-A system monitor for macOS.
+**A system monitor for macOS.** XRG graphs CPU, GPU, memory, battery, temperature and fans,
+network, disk, weather and stocks in a compact window you can park at the edge of your screen.
 
-https://gaucho.software/xrg/
+This is a modernized fork of [mikepj/XRG](https://github.com/mikepj/XRG) (original project:
+[gaucho.software/xrg](https://gaucho.software/xrg/)). Version 3.3 adds a new look, themes,
+light and dark mode, a menu bar meter, working menus and resizing, a full Preferences overhaul and a
+universal (Apple silicon + Intel) build. XRG is free software under the GNU GPL v2; see
+[LICENSE](LICENSE).
 
-What's new in this rework
--------------------------
+![XRG in the Neon Night, Synthwave, Deep Ocean (light) and Neon Night (light) themes](docs/themes.png)
+
+Download
+--------
+
+Get **XRG-3.3.0.zip** from the [latest release](https://github.com/gravitasse/XRG/releases/latest),
+unzip it and move `XRG.app` to Applications.
+
+The app is ad-hoc signed and not notarized, so the first time you open it, right-click `XRG.app` and
+choose **Open**, then **Open** again. (Or try to open it once, then go to System Settings →
+Privacy & Security and click **Open Anyway**.)
+
+After that, **Check for Updates…** tells you when a new version is out.
+
+Requirements
+------------
+
+- One universal `XRG.app` that runs natively on both kinds of Mac.
+- Apple silicon: macOS 11 Big Sur or later.
+- Intel: macOS 10.13 High Sierra or later.
+
+What's new in 3.3
+-----------------
 
 **A modern look**
-- Graphs are drawn with gradient fills, a crisp bright edge on the data and a soft glow in the
-  same color. Per-core CPU bars, memory gauges and temperature/fan meters get rounded gradient bars.
-  Right-click the XRG window and untick **Modern Graph Style** to go back to the classic flat look.
+- Graphs are drawn with gradient fills, a crisp bright edge on the data and a soft glow in the same
+  color. Per-core CPU bars, memory gauges and temperature and fan meters get rounded gradient bars.
+  Right-click the window and untick **Modern Graph Style** to go back to the classic flat look.
 - Seven built-in themes, one click away: right-click the window → **Theme** → Neon Night (the new
   default), Synthwave, Matrix, Deep Ocean, Ember, Daylight or Classic (the original XRG colors).
-  **Customize Colors...** opens the Appearance preferences, and saving or loading `.xtf` themes works
-  as before.
+  **Customize Colors…** opens the Appearance preferences. Saving and loading `.xtf` themes works as
+  before.
 
 **Light, Dark or Match System**
 - Right-click → **Appearance** (also in the menu bar meter's menu and in Preferences → Appearance)
   picks Light, Dark or Match System (the default). In Match System, XRG switches the moment macOS
-  does, with no relaunch.
-- Every built-in theme has a light and a dark palette, tuned to keep text and graph colors readable
-  on both. Preferences, the Sensors window and XRG's menus follow the same choice.
-- Custom colors are remembered separately for light and dark, so tuning one never overwrites the other.
-- The menu bar meter picks the palette that suits the menu bar it is drawn in.
+  does.
+- Every built-in theme has its own light and dark palette, tuned so text and graphs stay readable.
+  Preferences, the Sensors window and XRG's menus follow the same choice.
+- Custom colors are remembered separately for light and dark, so tuning one never overwrites the
+  other.
 
 **Menu bar meter**
-- Right-click the window → **Show Menu Bar Meter** for a live CPU sparkline, a memory gauge and the
-  current CPU percentage in the menu bar. It follows your theme colors. Its menu shows CPU and memory
-  details and has Show XRG Window, Preferences, Hide Menu Bar Meter and Quit, which makes it a good
-  companion to hiding the Dock icon.
+- Right-click → **Show Menu Bar Meter** for a live CPU sparkline, a memory gauge and the current CPU
+  percentage in the menu bar, in your theme's colors. Its menu shows CPU and memory details and has
+  Show XRG Window, Preferences, Hide Menu Bar Meter and Quit.
 
 **Resize and arrange it your way**
-- Drag any edge or corner of the window to resize it. The cursor changes when you're on an edge.
-- Drag the thin gap between two graphs to give one more room than the other. Your split is saved,
-  survives window resizes and relaunches, and **Layout → Equalize Graph Sizes** resets it.
-- Right-click anywhere → **Layout** to switch between Vertical (stacked) and Horizontal
-  (side by side) or to show and hide individual graphs.
+- Drag any edge or corner of the window to resize it.
+- Drag the thin gap between two graphs to give one more room. Your split is saved, survives resizes
+  and relaunches, and **Layout → Equalize Graph Sizes** resets it.
+- Right-click → **Layout** switches between Vertical (stacked) and Horizontal (side by side) and shows
+  or hides individual graphs.
 - Drag anywhere inside the window to move it. Double-click the title to collapse it.
 
+**Preferences that all work**
+
+![The General preferences pane in dark mode](docs/preferences-dark.png)
+
+Every control in every Preferences pane was checked end to end (291 automated checks), and these were
+fixed:
+- Turning graphs on and off from Preferences now updates the window.
+- Window Level (Background, Normal, Floating) and the drop shadow take effect right away.
+- **Show Summary Statistics when graph is minimized** works: a collapsed window shows live CPU and
+  memory.
+- The Disk graph can follow one disk or all of them (new disk picker).
+- The temperature sensor pickers and **Show Unknown Sensors** update correctly.
+- The weather station list link opens, and the station field explains the ICAO code it needs.
+- The Stocks toolbar button selects its pane, and the window keeps a sensible size for every pane.
+- Changes made while Preferences is open are saved when you quit.
+
 **Check for Updates**
-- **Check for Updates…** is in the XRG menu, the right-click menu and the menu bar meter's menu.
-  It looks at this project's GitHub Releases (gravitasse/XRG) and shows what's new, with
-  **Download**, **Skip This Version** and **Later**.
-- XRG also checks by itself at most once a day, if "Check for updates" is on in Preferences →
-  General. Automatic checks stay quiet unless there's a version you haven't skipped.
-- Earlier versions checked the original XRG website. This version only talks to GitHub.
+- **Check for Updates…** is in the XRG menu, the right-click menu and the menu bar meter's menu. It
+  looks at this project's [GitHub Releases](https://github.com/gravitasse/XRG/releases) and shows
+  what's new, with **Download**, **Skip This Version** and **Later**.
+- XRG also checks by itself at most once a day if "Check for updates" is on in Preferences → General.
 
-**Fixes**
-- Right-click menus now work on every graph. Their items used to have no target, so most of them
-  did nothing unless the XRG window happened to be the key window. Every graph's menu now also has
-  Theme, Layout, Preferences and Quit.
-- Resizing the borderless window was unreliable, and dragging the gaps between graphs had never been
-  implemented. Both are now handled by XRG itself.
+**Universal app**
+- One download runs natively on Apple silicon and Intel. Memory readings are correct in the Intel
+  build (also under Rosetta), and Apple silicon temperature sensors appear in both builds.
+
+**Other fixes**
+- Right-click menus work on every graph. Their items used to do nothing unless the XRG window happened
+  to be the key window. Every graph's menu now also has Theme, Layout, Preferences and Quit.
+- Weather works again: XRG uses aviationweather.gov's current API, and HTTP errors fall back to the
+  second data source instead of being parsed as data.
 - Preferences comes to the front when opened from the window or the menu bar meter.
-- Network Utility (removed from macOS in Big Sur) is only offered where it still exists.
-- Weather: aviationweather.gov changed its API, and XRG's request had been rejected (HTTP 400), so the
-  weather graph stayed empty. It now uses the current API and parses its one-report-per-line format.
-- Network loads now treat HTTP errors (404, 429, ...) as failures, so the weather module falls back
-  to its second data source instead of trying to parse an error page.
-- A line graph with no data yet no longer writes past the start of its point buffer.
-- The CPU right-click menu no longer assumes there are at least 10 processes.
-- A theme file that fails to load is no longer half-applied and saved to your preferences.
+- Network Utility (removed in macOS Big Sur) is only offered where it still exists.
+- A line graph with no data no longer writes past the start of its buffer, and the CPU menu no longer
+  assumes at least 10 processes.
+- A theme file that fails to load is no longer half-applied.
 
-**Modernized internals (no more deprecated APIs)**
-- The clean build has gone from 93 deprecation warnings to zero.
+**Modernized internals**
+- No deprecated APIs: the build went from 93 warnings to zero.
 - Colors and fonts are stored with `NSKeyedArchiver` (secure coding). Preferences and `.xtf` themes
-  written by XRG 3.2.1 and earlier are still read. Themes saved by this version use the new format,
-  which older XRG versions can't open.
-- Alerts use `NSAlert`, the open and save panels use the completion-handler APIs, network loads use
-  `NSURLSession`, and drag-and-drop uses file URLs.
+  from XRG 3.2.1 and earlier are still read; themes saved by 3.3 can't be opened by older versions.
+- Alerts use `NSAlert`, open and save panels use completion handlers, network loads use
+  `NSURLSession` and drag-and-drop uses file URLs.
 
 Building
 --------
 
-XRG is a universal app: one `XRG.app` runs natively on Apple silicon and on Intel Macs (macOS 10.13
-or later on Intel, macOS 11 or later on Apple silicon). Release builds contain both slices.
-
-Open `XRG.xcodeproj` in Xcode, choose **Any Mac** as the destination and build the `XRG` scheme (or
-Product → Archive), or from Terminal:
+Requires Xcode 26. Open `XRG.xcodeproj`, choose **Any Mac** as the destination and build the `XRG`
+scheme (or Product → Archive) to get a universal app. Or from Terminal:
 
     xcodebuild -project XRG.xcodeproj -scheme XRG -configuration Release \
       -destination 'generic/platform=macOS' -derivedDataPath build \
       CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= build
 
-The app is written to `build/Build/Products/Release/XRG.app`; `lipo -archs` on
-`XRG.app/Contents/MacOS/XRG` lists `x86_64 arm64`. (With "My Mac" as the destination, or without
-`-destination`, Xcode builds only the Mac's own architecture.) Debug builds are always for the Mac's own
-architecture only. To try the Intel slice on an Apple silicon Mac, run
-`arch -x86_64 XRG.app/Contents/MacOS/XRG` (it runs under Rosetta).
+The app is written to `build/Build/Products/Release/XRG.app`, and `lipo -archs` on
+`XRG.app/Contents/MacOS/XRG` lists `x86_64 arm64`. With "My Mac" as the destination, or without
+`-destination`, Xcode builds only your Mac's own architecture, and Debug builds are always native-only.
+To try the Intel build on an Apple silicon Mac, run `arch -x86_64 XRG.app/Contents/MacOS/XRG`.
 
 Run the unit tests with `Tests/run-tests.sh`.
 
 Releasing
 ---------
 
-Push a version tag, for example `git tag v3.3.0 && git push origin v3.3.0`. The Release workflow
-(`.github/workflows/release.yml`) runs the tests, builds a universal (Apple silicon + Intel)
-ad-hoc-signed `XRG.app` with the tag as its version, and attaches `XRG-3.3.0.zip` to a GitHub
-Release. That release is what "Check for Updates…" finds. The builds aren't notarized, so the first
-launch needs right-click → Open.
+Push a version tag, for example `git tag -a v3.3.1 -m "XRG 3.3.1" && git push origin v3.3.1`. The
+Release workflow (`.github/workflows/release.yml`) runs the tests, builds a universal ad-hoc-signed
+`XRG.app` with the tag as its version and attaches `XRG-<version>.zip` to a GitHub Release. That
+release is what **Check for Updates…** finds.
 
-Known limitation
-----------------
-The stock module uses Yahoo Finance's unofficial chart API, which now often answers automated
-requests with HTTP 429 (Too Many Requests). When that happens the stock graph shows no data.
+Known limitations
+-----------------
+
+- The stock graph uses Yahoo Finance's unofficial chart API, which often answers automated requests
+  with HTTP 429 (Too Many Requests). When that happens the stock graph shows no data.
+- Builds are not notarized (see Download for the first-launch step).
+
+Credits
+-------
+
+XRG was created by Mike Piatek-Jimenez and contributors ([mikepj/XRG](https://github.com/mikepj/XRG)).
+This fork builds on their work under the same GPL v2 license.
