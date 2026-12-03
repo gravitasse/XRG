@@ -6,8 +6,8 @@ network, disk, weather and stocks in a compact window you can park at the edge o
 
 This is a modernized fork of [mikepj/XRG](https://github.com/mikepj/XRG) (original project:
 [gaucho.software/xrg](https://gaucho.software/xrg/)). Version 3.3 adds a new look, themes,
-light and dark mode, a menu bar meter, working menus and resizing, a full Preferences overhaul and a
-universal (Apple silicon + Intel) build. XRG is free software under the GNU GPL v2; see
+light and dark mode, a menu bar meter, working menus and resizing, a full Preferences overhaul,
+Open at Login and a universal (Apple silicon + Intel) build. XRG is free software under the GNU GPL v2; see
 [LICENSE](LICENSE).
 
 ![XRG in the Neon Night, Synthwave, Deep Ocean (light) and Neon Night (light) themes](docs/themes.png)
@@ -15,14 +15,15 @@ universal (Apple silicon + Intel) build. XRG is free software under the GNU GPL 
 Download
 --------
 
-Get **XRG-3.3.0.zip** from the [latest release](https://github.com/gravitasse/XRG/releases/latest),
+Get **XRG-3.3.1.zip** from the [latest release](https://github.com/gravitasse/XRG/releases/latest),
 unzip it and move `XRG.app` to Applications.
 
 The app is ad-hoc signed and not notarized, so the first time you open it, right-click `XRG.app` and
 choose **Open**, then **Open** again. (Or try to open it once, then go to System Settings →
 Privacy & Security and click **Open Anyway**.)
 
-After that, **Check for Updates…** tells you when a new version is out.
+After that, **Check for Updates…** tells you when a new version is out. To have XRG start when you
+log in, turn on **Open XRG at login** in Preferences → General (see [Open at Login](#open-at-login)).
 
 Requirements
 ------------
@@ -33,6 +34,8 @@ Requirements
 
 What's new in 3.3
 -----------------
+
+3.3.1 adds **Open at Login**. Everything else below arrived in 3.3.0.
 
 **A modern look**
 - Graphs are drawn with gradient fills, a crisp bright edge on the data and a soft glow in the same
@@ -87,7 +90,7 @@ fixed:
   what's new, with **Download**, **Skip This Version** and **Later**.
 - XRG also checks by itself at most once a day if "Check for updates" is on in Preferences → General.
 
-**Open at Login**
+<a id="open-at-login"></a>**Open at Login** (new in 3.3.1)
 - Turn on **Open XRG at login** in Preferences → General, or **Open at Login** in the right-click
   menu or the menu bar meter's menu. All three stay in step, and so does the switch in System Settings
   → General → Login Items. If macOS asks for approval, XRG tells you and opens Login Items for you.
@@ -137,7 +140,7 @@ Run the unit tests with `Tests/run-tests.sh`.
 Releasing
 ---------
 
-Push a version tag, for example `git tag -a v3.3.1 -m "XRG 3.3.1" && git push origin v3.3.1`. The
+Push a version tag, for example `git tag -a v3.3.2 -m "XRG 3.3.2" && git push origin v3.3.2`. The
 Release workflow (`.github/workflows/release.yml`) runs the tests, builds a universal ad-hoc-signed
 `XRG.app` with the tag as its version and attaches `XRG-<version>.zip` to a GitHub Release. That
 release is what **Check for Updates…** finds.
