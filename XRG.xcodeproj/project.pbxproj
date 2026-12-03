@@ -69,6 +69,8 @@
 		5B9BADDFAD926B896D09D4E9 /* XRGCompat.m in Sources */ = {isa = PBXBuildFile; fileRef = 809AD3F7149A462101015DE2 /* XRGCompat.m */; };
 		D9FC97CF2D946DC7D4EF8626 /* XRGThemes.m in Sources */ = {isa = PBXBuildFile; fileRef = 2D3B375241E433F34311C630 /* XRGThemes.m */; };
 		802223327FAD6C0EA7DE1DCA /* XRGStatusItemController.m in Sources */ = {isa = PBXBuildFile; fileRef = FBEAD0B9AB6C5B2FBE2B5C1C /* XRGStatusItemController.m */; };
+		A1B2C3D4E5F60718293A4B03 /* XRGLoginItem.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B02 /* XRGLoginItem.m */; };
+		A1B2C3D4E5F60718293A4B05 /* ServiceManagement.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B04 /* ServiceManagement.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -190,6 +192,9 @@
 		2D3B375241E433F34311C630 /* XRGThemes.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGThemes.m; sourceTree = "<group>"; };
 		217B840CFEB266E8C703ABF3 /* XRGStatusItemController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGStatusItemController.h; sourceTree = "<group>"; };
 		FBEAD0B9AB6C5B2FBE2B5C1C /* XRGStatusItemController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGStatusItemController.m; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B01 /* XRGLoginItem.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGLoginItem.h; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B02 /* XRGLoginItem.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGLoginItem.m; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B04 /* ServiceManagement.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ServiceManagement.framework; path = System/Library/Frameworks/ServiceManagement.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -199,6 +204,7 @@
 			files = (
 				93C915F32550346600220EC5 /* Accelerate.framework in Frameworks */,
 				273ECF661574145100E65D82 /* IOKit.framework in Frameworks */,
+				A1B2C3D4E5F60718293A4B05 /* ServiceManagement.framework in Frameworks */,
 				273ECE6A15740DE700E65D82 /* Cocoa.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -232,6 +238,7 @@
 				2775AC211B42F4A700D867AC /* OpenGL.framework */,
 				273ECE6915740DE700E65D82 /* Cocoa.framework */,
 				273ECF651574145100E65D82 /* IOKit.framework */,
+				A1B2C3D4E5F60718293A4B04 /* ServiceManagement.framework */,
 				273ECE6B15740DE700E65D82 /* Other Frameworks */,
 			);
 			name = Frameworks;
@@ -371,6 +378,8 @@
 		273ECEE515740EAF00E65D82 /* Utility */ = {
 			isa = PBXGroup;
 			children = (
+				A1B2C3D4E5F60718293A4B01 /* XRGLoginItem.h */,
+				A1B2C3D4E5F60718293A4B02 /* XRGLoginItem.m */,
 				273ECEE815740EAF00E65D82 /* NSStringUtil.h */,
 				273ECEE915740EAF00E65D82 /* NSStringUtil.m */,
 				273ECEEA15740EAF00E65D82 /* XRGDataSet.h */,
@@ -511,6 +520,7 @@
 			files = (
 				273ECEFA15740EAF00E65D82 /* XRGAppDelegate.m in Sources */,
 				0F29442AB3B6DFEDFB69ADB4 /* XRGUpdateChecker.m in Sources */,
+				A1B2C3D4E5F60718293A4B03 /* XRGLoginItem.m in Sources */,
 				273ECEFB15740EAF00E65D82 /* XRGPrefController.m in Sources */,
 				27AB7CFE2558F031002F6773 /* XRGSensorViewController.m in Sources */,
 				273ECEFD15740EAF00E65D82 /* XRGGraphWindow.m in Sources */,

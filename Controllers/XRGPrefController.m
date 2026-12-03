@@ -29,6 +29,7 @@
 #import "XRGAppDelegate.h"
 #import "XRGGraphWindow.h"
 #import "definitions.h"
+#import "XRGLoginItem.h"
 
 static NSString * const XRGWeatherStationListURL = @"https://download.gauchosoft.com/xrg/stations.txt";
 
@@ -158,6 +159,33 @@ static NSString * const XRGWeatherStationListURL = @"https://download.gauchosoft
     
     // Initialize the panel outlets
     [self setUpAllPanels];
+
+    // Open at Login can also be changed from the menus or in System Settings, so keep it current.
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshOpenAtLogin) name:XRGLoginItemDidChangeNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshOpenAtLogin) name:NSApplicationDidBecomeActiveNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshOpenAtLogin) name:NSWindowDidBecomeKeyNotification object:window];
+}
+
+- (void)refreshOpenAtLogin {
+    if (!openAtLoginCheckbox) return;
+    XRGLoginItemState state = [XRGLoginItem state];
+    openAtLoginCheckbox.state = [XRGLoginItem isOn] ? NSControlStateValueOn : NSControlStateValueOff;
+    switch (state) {
+        case XRGLoginItemStateNeedsApproval:
+            openAtLoginCheckbox.toolTip = @"Waiting for your OK in System Settings → General → Login Items.";
+            break;
+        case XRGLoginItemStateUnsupported:
+            openAtLoginCheckbox.toolTip = @"On this version of macOS, add XRG in System Preferences → Users & Groups → Login Items.";
+            break;
+        default:
+            openAtLoginCheckbox.toolTip = @"Start XRG automatically when you log in. Also in System Settings → General → Login Items.";
+            break;
+    }
+}
+
+- (IBAction)toggleOpenAtLogin:(id)sender {
+    [XRGLoginItem toggleFromUserInterface];
+    [self refreshOpenAtLogin];
 }
 
 - (void)setUpAllPanels {
@@ -490,6 +518,22 @@ static id XRGFindSubview(NSView *root, BOOL (^match)(NSView *view)) {
     [checkForUpdates setTarget:self.xrgGraphWindow];
     [checkForUpdates setAction:@selector(setCheckForUpdates:)];
 	[checkForUpdates setState:self.xrgGraphWindow.appSettings.checkForUpdates ? NSOnState : NSOffState];
+
+    // Setup Open at Login (the nib has no control for it), just below "Check for updates".
+    if (!openAtLoginCheckbox && [checkForUpdates isKindOfClass:[NSButton class]]) {
+        NSButton *updates = checkForUpdates;
+        openAtLoginCheckbox = [NSButton checkboxWithTitle:@"Open XRG at login" target:self action:@selector(toggleOpenAtLogin:)];
+        openAtLoginCheckbox.font = updates.font;
+        openAtLoginCheckbox.controlSize = updates.controlSize;
+        [openAtLoginCheckbox sizeToFit];
+        NSRect frame = openAtLoginCheckbox.frame;
+        frame.origin.x = updates.frame.origin.x;
+        frame.origin.y = updates.superview.isFlipped ? NSMaxY(updates.frame) + 4 : updates.frame.origin.y - frame.size.height - 4;
+        openAtLoginCheckbox.frame = frame;
+        openAtLoginCheckbox.autoresizingMask = updates.autoresizingMask;
+        [updates.superview addSubview:openAtLoginCheckbox];
+    }
+    [self refreshOpenAtLogin];
 
     // Setup drop shadow
     [dropShadow setTarget:self.xrgGraphWindow];

@@ -87,6 +87,14 @@ fixed:
   what's new, with **Download**, **Skip This Version** and **Later**.
 - XRG also checks by itself at most once a day if "Check for updates" is on in Preferences → General.
 
+**Open at Login**
+- Turn on **Open XRG at login** in Preferences → General, or **Open at Login** in the right-click
+  menu or the menu bar meter's menu. All three stay in step, and so does the switch in System Settings
+  → General → Login Items. If macOS asks for approval, XRG tells you and opens Login Items for you.
+- Needs macOS 13 Ventura or later. On older versions XRG explains how to add it in System Preferences
+  → Users & Groups → Login Items.
+- Keep XRG in Applications before turning this on: the login item remembers where the app was.
+
 **Universal app**
 - One download runs natively on Apple silicon and Intel. Memory readings are correct in the Intel
   build (also under Rosetta), and Apple silicon temperature sensors appear in both builds.
