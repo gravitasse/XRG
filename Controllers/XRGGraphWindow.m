@@ -25,6 +25,9 @@
 //
 
 #import "XRGGraphWindow.h"
+#import "XRGCompat.h"
+#import "XRGThemes.h"
+#import "XRGStatusItemController.h"
 #import "definitions.h"
 #import <stdio.h>
 #import <IOKit/IOMessage.h>
@@ -105,27 +108,15 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     appDefs[XRG_borderTransparency]     = @"0.4";
     appDefs[XRG_textTransparency]       = @"1.0";
     
-    NSColor *c = [NSColor colorWithDeviceRed: 0.0 green: 0.0 blue: 0.0 alpha: 0.9];
-    appDefs[XRG_backgroundColor] = [NSArchiver archivedDataWithRootObject:[c copy]];
+    // New installs start with the default built-in theme.  (The transparencies set above are
+    // overridden by the theme's own values.)
+    NSDictionary *defaultTheme = [XRGThemes xtfDictionaryForThemeNamed:XRGDefaultThemeName];
+    if (defaultTheme) [appDefs addEntriesFromDictionary:defaultTheme];
+    appDefs[XRG_themeName] = XRGDefaultThemeName;
+    appDefs[XRG_modernGraphs] = @YES;
+    appDefs[XRG_showMenuBarMeter] = @NO;
     
-    c = [NSColor colorWithDeviceRed: 0.0 green: 0.0 blue: 0.0 alpha: 0.9];
-    appDefs[XRG_graphBGColor] = [NSArchiver archivedDataWithRootObject:[c copy]];
-    
-    c = [NSColor colorWithDeviceRed: 0.165 green: 0.224 blue: 0.773 alpha: 1.0];
-    appDefs[XRG_graphFG1Color] = [NSArchiver archivedDataWithRootObject:[c copy]];
-    
-    c = [NSColor colorWithDeviceRed: 0.922 green: 0.667 blue: 0.337 alpha: 1.0];
-    appDefs[XRG_graphFG2Color] = [NSArchiver archivedDataWithRootObject:[c copy]];
-    
-    c = [NSColor colorWithDeviceRed: 0.690 green: 0.102 blue: 0.102 alpha: 1.0];
-    appDefs[XRG_graphFG3Color] = [NSArchiver archivedDataWithRootObject:[c copy]];
-    
-    c = [NSColor colorWithDeviceRed: 0.0 green: 0.0 blue: 0.0 alpha: 0.4];
-    appDefs[XRG_borderColor] = [NSArchiver archivedDataWithRootObject:[c copy]];
-        
-    appDefs[XRG_textColor] = [NSArchiver archivedDataWithRootObject: [NSColor whiteColor]];
-    
-    appDefs[XRG_graphFont] = [NSArchiver archivedDataWithRootObject:[NSFont systemFontOfSize:10.0]];
+    appDefs[XRG_graphFont] = [XRGCompat archivedDataWithObject:[NSFont systemFontOfSize:10.0]];
                 
     appDefs[XRG_windowWidth] = @"140";
     appDefs[XRG_windowHeight] = @"700";
@@ -215,15 +206,31 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     [self.appSettings setShowSummary:             [defs[XRG_showSummary] boolValue]];
     [self.appSettings setMinimizeUpDown:          [defs[XRG_minimizeUpDown] intValue]];
     [self.appSettings setIsDockIconHidden:        [defs[XRG_isDockIconHidden] boolValue]];
+    [self.appSettings setModernGraphs:            [defs[XRG_modernGraphs] boolValue]];
+    [self.appSettings setShowMenuBarMeter:        [defs[XRG_showMenuBarMeter] boolValue]];
 
-    [self.appSettings setBackgroundColor:        [NSUnarchiver unarchiveObjectWithData: defs[XRG_backgroundColor]]];
-    [self.appSettings setGraphBGColor:           [NSUnarchiver unarchiveObjectWithData: defs[XRG_graphBGColor]]];
-    [self.appSettings setGraphFG1Color:          [NSUnarchiver unarchiveObjectWithData: defs[XRG_graphFG1Color]]];
-    [self.appSettings setGraphFG2Color:          [NSUnarchiver unarchiveObjectWithData: defs[XRG_graphFG2Color]]];
-    [self.appSettings setGraphFG3Color:          [NSUnarchiver unarchiveObjectWithData: defs[XRG_graphFG3Color]]];
-    [self.appSettings setBorderColor:            [NSUnarchiver unarchiveObjectWithData: defs[XRG_borderColor]]];
-    [self.appSettings setTextColor:              [NSUnarchiver unarchiveObjectWithData: defs[XRG_textColor]]];
-    [self.appSettings setGraphFont:              [NSUnarchiver unarchiveObjectWithData: defs[XRG_graphFont]]];
+    // Record which theme is in use the first time this version runs.  Someone upgrading from a version
+    // without built-in themes already has saved colors of their own; a new install gets the default theme.
+    NSString *bundleID = [[NSBundle mainBundle] bundleIdentifier];
+    NSDictionary *persisted = bundleID ? [[NSUserDefaults standardUserDefaults] persistentDomainForName:bundleID] : nil;
+    if (persisted[XRG_themeName] == nil) {
+        NSString *initialTheme = (persisted[XRG_graphFG1Color] != nil) ? @"" : XRGDefaultThemeName;
+        [[NSUserDefaults standardUserDefaults] setObject:initialTheme forKey:XRG_themeName];
+    }
+
+    // Colors.  A preference that can't be read falls back to the default theme's color.
+    NSDictionary *fallbackTheme = [XRGThemes xtfDictionaryForThemeNamed:XRGDefaultThemeName];
+    NSColor *(^readColor)(NSString *) = ^NSColor *(NSString *key) {
+        return [XRGCompat colorFromData:defs[key]] ?: [XRGCompat colorFromData:fallbackTheme[key]] ?: [NSColor grayColor];
+    };
+    [self.appSettings setBackgroundColor:        readColor(XRG_backgroundColor)];
+    [self.appSettings setGraphBGColor:           readColor(XRG_graphBGColor)];
+    [self.appSettings setGraphFG1Color:          readColor(XRG_graphFG1Color)];
+    [self.appSettings setGraphFG2Color:          readColor(XRG_graphFG2Color)];
+    [self.appSettings setGraphFG3Color:          readColor(XRG_graphFG3Color)];
+    [self.appSettings setBorderColor:            readColor(XRG_borderColor)];
+    [self.appSettings setTextColor:              readColor(XRG_textColor)];
+    [self.appSettings setGraphFont:              [XRGCompat fontFromData:defs[XRG_graphFont]] ?: [NSFont systemFontOfSize:10.0]];
     [self.appSettings setBackgroundTransparency: [defs[XRG_backgroundTransparency] floatValue]];
     [self.appSettings setGraphBGTransparency:    [defs[XRG_graphBGTransparency] floatValue]];
     [self.appSettings setGraphFG1Transparency:   [defs[XRG_graphFG1Transparency] floatValue]];
@@ -335,29 +342,23 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 		if ([self isVersion:s laterThanVersion:myVersion]) {
 			NSString *mesg = [NSString stringWithFormat:@"XRG %@ is now available.  You are currently running XRG %@.  If you would like visit the XRG website to upgrade, click More Info.", s, myVersion];
 			
-            NSInteger buttonClicked = NSRunInformationalAlertPanel(@"Alert", @"%@", @"More Info", @"Disable Checking", @"Not Yet", mesg);
-            
-            switch(buttonClicked) {
-                case -1:		// Not Yet
-				{
-                    // don't do anything here
-                    break;
-				}
-                case 0:			// Disable Checking
-				{
-                    [self.appSettings setCheckForUpdates:NO];
-                    // save it to the user defaults
-                    NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
-                    [defs setObject: @"NO"  forKey:XRG_checkForUpdates];
-                    [defs synchronize];
-                    break;
-				}
-                case 1:			// More Info
-				{
-					[[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"https://www.gauchosoft.com/xrg/"]];
-                    break;
-				}
-			}
+            NSAlert *alert = [[NSAlert alloc] init];
+            alert.alertStyle = NSAlertStyleInformational;
+            alert.messageText = @"An XRG update is available";
+            alert.informativeText = mesg;
+            [alert addButtonWithTitle:@"More Info"];
+            [alert addButtonWithTitle:@"Disable Checking"];
+            [alert addButtonWithTitle:@"Not Yet"];
+
+            NSModalResponse buttonClicked = [alert runModal];
+            if (buttonClicked == NSAlertFirstButtonReturn) {            // More Info
+                [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"https://www.gauchosoft.com/xrg/"]];
+            }
+            else if (buttonClicked == NSAlertSecondButtonReturn) {      // Disable Checking
+                [self.appSettings setCheckForUpdates:NO];
+                [[NSUserDefaults standardUserDefaults] setObject:@"NO" forKey:XRG_checkForUpdates];
+            }
+            // Not Yet: nothing to do.
         }
         
         self.xrgCheckURL = nil;
@@ -705,6 +706,48 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     [self.appSettings setShowTotalBandwidthSinceLoad:([sender state] == NSOnState)];
 }
 
+#pragma mark - Themes, graph style and menu bar meter
+
+- (void)themeDidChange {
+    [self.contentView setNeedsDisplay:YES];
+    for (NSView *subview in self.contentView.subviews) {
+        [subview setNeedsDisplay:YES];
+    }
+    [self.statusItemController refresh];
+}
+
+- (BOOL)applyThemeNamed:(NSString *)themeName {
+    NSDictionary *theme = [XRGThemes xtfDictionaryForThemeNamed:themeName];
+    if (!theme || ![self.appSettings readXTFDictionary:theme]) return NO;
+
+    [[NSUserDefaults standardUserDefaults] setObject:themeName forKey:XRG_themeName];
+    [self.controller.prefController setUpColorPanel];
+    [self themeDidChange];
+    return YES;
+}
+
+- (void)setModernGraphs:(BOOL)enabled {
+    [self.appSettings setModernGraphs:enabled];
+    [[NSUserDefaults standardUserDefaults] setBool:enabled forKey:XRG_modernGraphs];
+    [self themeDidChange];
+}
+
+- (void)setShowMenuBarMeter:(BOOL)show {
+    [self.appSettings setShowMenuBarMeter:show];
+    [[NSUserDefaults standardUserDefaults] setBool:show forKey:XRG_showMenuBarMeter];
+
+    if (show) {
+        if (!self.statusItemController) {
+            self.statusItemController = [[XRGStatusItemController alloc] initWithSettings:self.appSettings graphWindow:self];
+        }
+        [self.statusItemController start];
+    }
+    else {
+        [self.statusItemController stop];
+        self.statusItemController = nil;
+    }
+}
+
 - (IBAction)setObjectsToColor:(id)sender {
     switch ([sender tag]) {
         case 21: [self.appSettings setBackgroundColor: [sender color]]; break;
@@ -715,7 +758,8 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
         case 26: [self.appSettings setBorderColor:     [sender color]]; break;
         case 27: [self.appSettings setTextColor:       [sender color]]; break;
     }
-	[[self contentView] setNeedsDisplay:YES];
+    [[NSUserDefaults standardUserDefaults] setObject:@"" forKey:XRG_themeName];   // custom colors
+    [self themeDidChange];
 }
 
 - (void)setObjectsToTransparency:(id) sender {
@@ -729,9 +773,8 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
         case 27: [self.appSettings setTextTransparency:       [sender floatValue]]; break;
     }
 
-    for (NSView *subview in self.contentView.subviews) {
-        [subview setNeedsDisplay:YES];
-    }
+    [[NSUserDefaults standardUserDefaults] setObject:@"" forKey:XRG_themeName];   // custom colors
+    [self themeDidChange];
 }
 
 - (IBAction)setFastCPUUsageCheckbox:(id)sender {

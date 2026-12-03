@@ -38,6 +38,8 @@
 #import "XRGSettings.h"
 #import "XRGModuleManager.h"
 
+@class XRGStatusItemController;
+
 @interface XRGGraphWindow : NSWindow
 
 @property int borderWidth;
@@ -58,6 +60,21 @@
 @property IBOutlet XRGAppDelegate *controller;
     
 @property XRGURL *xrgCheckURL;
+
+/// The menu bar meter, while it is shown.
+@property XRGStatusItemController *statusItemController;
+
+/// Redraws the window, every module and the menu bar meter after the colors changed.
+- (void)themeDidChange;
+
+/// Applies one of the built-in themes (see XRGThemes) and saves it to the preferences.
+- (BOOL)applyThemeNamed:(NSString *)themeName;
+
+/// Turns the modern graph style (gradients and glow) on or off, and saves the choice.
+- (void)setModernGraphs:(BOOL)enabled;
+
+/// Shows or hides the menu bar meter, and saves the choice.
+- (void)setShowMenuBarMeter:(BOOL)show;
 
 @property XRGSettings *appSettings;
 @property XRGModuleManager *moduleManager;

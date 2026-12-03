@@ -65,6 +65,9 @@
 		937851AA157CA243001D2A15 /* SMCInterface.m in Sources */ = {isa = PBXBuildFile; fileRef = 937851A8157CA243001D2A15 /* SMCInterface.m */; };
 		937851AD157CA5D0001D2A15 /* SMCSensors.m in Sources */ = {isa = PBXBuildFile; fileRef = 937851AC157CA5D0001D2A15 /* SMCSensors.m */; };
 		93C915F32550346600220EC5 /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 93C915F22550346600220EC5 /* Accelerate.framework */; };
+		5B9BADDFAD926B896D09D4E9 /* XRGCompat.m in Sources */ = {isa = PBXBuildFile; fileRef = 809AD3F7149A462101015DE2 /* XRGCompat.m */; };
+		D9FC97CF2D946DC7D4EF8626 /* XRGThemes.m in Sources */ = {isa = PBXBuildFile; fileRef = 2D3B375241E433F34311C630 /* XRGThemes.m */; };
+		802223327FAD6C0EA7DE1DCA /* XRGStatusItemController.m in Sources */ = {isa = PBXBuildFile; fileRef = FBEAD0B9AB6C5B2FBE2B5C1C /* XRGStatusItemController.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -178,6 +181,12 @@
 		937851AB157CA5D0001D2A15 /* SMCSensors.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SMCSensors.h; sourceTree = "<group>"; };
 		937851AC157CA5D0001D2A15 /* SMCSensors.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = SMCSensors.m; sourceTree = "<group>"; };
 		93C915F22550346600220EC5 /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
+		FC2A907A6C0E465179D4F627 /* XRGCompat.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGCompat.h; sourceTree = "<group>"; };
+		809AD3F7149A462101015DE2 /* XRGCompat.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGCompat.m; sourceTree = "<group>"; };
+		0293C321F8FF7995378BF38E /* XRGThemes.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGThemes.h; sourceTree = "<group>"; };
+		2D3B375241E433F34311C630 /* XRGThemes.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGThemes.m; sourceTree = "<group>"; };
+		217B840CFEB266E8C703ABF3 /* XRGStatusItemController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGStatusItemController.h; sourceTree = "<group>"; };
+		FBEAD0B9AB6C5B2FBE2B5C1C /* XRGStatusItemController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGStatusItemController.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -255,6 +264,8 @@
 			children = (
 				273ECE8C15740EAF00E65D82 /* XRGAppDelegate.h */,
 				273ECE8D15740EAF00E65D82 /* XRGAppDelegate.m */,
+				217B840CFEB266E8C703ABF3 /* XRGStatusItemController.h */,
+				FBEAD0B9AB6C5B2FBE2B5C1C /* XRGStatusItemController.m */,
 				273ECE8E15740EAF00E65D82 /* XRGPrefController.h */,
 				273ECE8F15740EAF00E65D82 /* XRGPrefController.m */,
 				273ECE9215740EAF00E65D82 /* XRGGraphWindow.h */,
@@ -371,6 +382,10 @@
 				273ECEF915740EAF00E65D82 /* XRGURL.m */,
 				27186E2A1D88EA7A003DF559 /* XRGCommon.h */,
 				27186E2B1D88EA7A003DF559 /* XRGCommon.m */,
+				0293C321F8FF7995378BF38E /* XRGThemes.h */,
+				2D3B375241E433F34311C630 /* XRGThemes.m */,
+				FC2A907A6C0E465179D4F627 /* XRGCompat.h */,
+				809AD3F7149A462101015DE2 /* XRGCompat.m */,
 				27C3A8A32551B4A40004F2EC /* XRGStatsManager.h */,
 				27C3A8A42551B4A40004F2EC /* XRGStatsManager.m */,
 				27DA9FA02566232500DACB07 /* XRGFlippedView.h */,
@@ -500,6 +515,9 @@
 				273ECF0215740EAF00E65D82 /* XRGTemperatureMiner.m in Sources */,
 				273ECF0315740EAF00E65D82 /* XRGBackgroundView.m in Sources */,
 				27186E2C1D88EA7A003DF559 /* XRGCommon.m in Sources */,
+				802223327FAD6C0EA7DE1DCA /* XRGStatusItemController.m in Sources */,
+				D9FC97CF2D946DC7D4EF8626 /* XRGThemes.m in Sources */,
+				5B9BADDFAD926B896D09D4E9 /* XRGCompat.m in Sources */,
 				27DA9FA22566232500DACB07 /* XRGFlippedView.m in Sources */,
 				273ECF0415740EAF00E65D82 /* XRGBatteryView.m in Sources */,
 				273ECF0515740EAF00E65D82 /* XRGCPUView.m in Sources */,

@@ -31,7 +31,7 @@ NSString		*userAgent = nil;
 @implementation XRGURL
 - (instancetype) init {
 	if (self = [super init]) {
-		_urlConnection = nil;
+		_dataTask = nil;
 		_url = nil;
 		_urlString = nil;
 		_urlData = nil;
@@ -53,10 +53,7 @@ NSString		*userAgent = nil;
 }
 
 - (void) dealloc {
-	[self setURL:nil];
-	[self setData:nil];
-	[self setURLString:nil];
-	[self setURLConnection:nil];
+	[_dataTask cancel];
 }
 
 #pragma mark Getter/Setters
@@ -98,19 +95,30 @@ NSString		*userAgent = nil;
 	}
 }
 
-- (void) setURLConnection:(NSURLConnection *)newConnection {
-	if (_urlConnection != newConnection) {
-		if (_urlConnection) {
-			[_urlConnection cancel];
-		}
-		_urlConnection = newConnection;
-	}
-}
-
 - (void) setUserAgentForRequest:(NSMutableURLRequest *)request {
 	if ([XRGURL userAgent] != nil) {
 		[request setValue:[XRGURL userAgent] forHTTPHeaderField:@"User-Agent"];
 	}
+}
+
+- (NSMutableURLRequest *) request {
+	NSURLRequestCachePolicy policy = NSURLRequestReloadIgnoringLocalCacheData;
+	if (self.cacheMode == XRGURLCacheUse)  policy = NSURLRequestReturnCacheDataElseLoad;
+	if (self.cacheMode == XRGURLCacheOnly) policy = NSURLRequestReturnCacheDataDontLoad;
+
+	NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:self.url cachePolicy:policy timeoutInterval:60];
+	[self setUserAgentForRequest:request];
+	return request;
+}
+
+// An HTTP error status (e.g. 404 or 429) counts as a failed load, the same as a network error.
++ (BOOL) isSuccessfulResponse:(NSURLResponse *)response error:(NSError *)error data:(NSData *)data {
+	if (error != nil || data == nil) return NO;
+	if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+		NSInteger status = [(NSHTTPURLResponse *)response statusCode];
+		if (status < 200 || status >= 300) return NO;
+	}
+	return YES;
 }
 
 #pragma mark Action Methods
@@ -119,34 +127,21 @@ NSString		*userAgent = nil;
 		self.errorOccurred = YES;
 		return;
 	}
-	
-#ifdef XRG_DEBUG
-	NSLog(@"[XRGURL loadURLInForeground] Loading URL: %@", urlString);
-#endif
-	
-	if (self.cacheMode == XRGURLCacheIgnore) {
-		NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:self.url cachePolicy:NSURLRequestReloadIgnoringCacheData timeoutInterval:60];
-		[self setUserAgentForRequest:request];
-		[self setData:[NSURLConnection sendSynchronousRequest:request returningResponse:nil error:nil]];
-	}
-	else if (self.cacheMode == XRGURLCacheUse) {
-		NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:self.url cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:60];
-		[self setUserAgentForRequest:request];
-		[self setData:[NSURLConnection sendSynchronousRequest:request returningResponse:nil error:nil]];
-	}
-	else if (self.cacheMode == XRGURLCacheOnly) {
-		NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:self.url cachePolicy:NSURLRequestReturnCacheDataDontLoad timeoutInterval:60];
-		[self setUserAgentForRequest:request];
-		[self setData:[NSURLConnection sendSynchronousRequest:request returningResponse:nil error:nil]];
-	}
-	
-    if (_urlData == nil) self.errorOccurred = YES;
-	
-#ifdef XRG_DEBUG
-	NSLog(@"[XRGURL loadURLInForeground] Finished loading URL: %@", urlString);
-#endif
-    
-    self.dataReady = YES;
+
+	__block NSData *result = nil;
+	__block BOOL success = NO;
+	dispatch_semaphore_t done = dispatch_semaphore_create(0);
+	NSURLSessionDataTask *task = [[NSURLSession sharedSession] dataTaskWithRequest:[self request] completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+		success = [XRGURL isSuccessfulResponse:response error:error data:data];
+		result = data;
+		dispatch_semaphore_signal(done);
+	}];
+	[task resume];
+	dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+
+	[self setData:success ? result : nil];
+	if (!success) self.errorOccurred = YES;
+	self.dataReady = YES;
 }
 
 - (void) loadURLInBackground {
@@ -156,42 +151,45 @@ NSString		*userAgent = nil;
 	}
 	
 #ifdef XRG_DEBUG
-	NSLog(@"[XRGURL] Started Background Loading %@", urlString);
+	NSLog(@"[XRGURL] Started Background Loading %@", self.urlString);
 #endif
 	
+	[self.dataTask cancel];
 	self.isLoading = YES;
-	
-	if (self.cacheMode == XRGURLCacheIgnore) {
-		NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:self.url cachePolicy:NSURLRequestReloadIgnoringCacheData timeoutInterval:60];
-		[self setUserAgentForRequest:request];
-		
-		NSURLConnection *connection = [NSURLConnection connectionWithRequest:request delegate:self];
-		[self setURLConnection:connection];
-	}
-	else if (self.cacheMode == XRGURLCacheUse) {
-		NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:self.url cachePolicy:NSURLRequestReturnCacheDataElseLoad timeoutInterval:60];
-		[self setUserAgentForRequest:request];
-		
-		NSURLConnection *connection = [NSURLConnection connectionWithRequest:request delegate:self];
-		[self setURLConnection:connection];
-	}
-	else if (self.cacheMode == XRGURLCacheOnly) {
-		// Do a cache-only request.
-		NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:self.url cachePolicy:NSURLRequestReturnCacheDataDontLoad timeoutInterval:60];
-		[self setUserAgentForRequest:request];
-		
-		NSURLConnection *connection = [NSURLConnection connectionWithRequest:request delegate:self];
-		[self setURLConnection:connection];
-	}
+
+	__weak typeof(self) weakSelf = self;
+	__block NSURLSessionDataTask *task = nil;
+	task = [[NSURLSession sharedSession] dataTaskWithRequest:[self request] completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+		BOOL success = [XRGURL isSuccessfulResponse:response error:error data:data];
+
+		// Callers poll isDataReady / didErrorOccur from the main thread, so update state there.
+		dispatch_async(dispatch_get_main_queue(), ^{
+			XRGURL *strongSelf = weakSelf;
+			// Ignore the result of a load that was cancelled or replaced by a newer one.
+			if (strongSelf == nil || strongSelf.dataTask != task) return;
+
+			strongSelf.dataTask = nil;
+			strongSelf.isLoading = NO;
+			if (success) {
+				[strongSelf setData:data];
+				strongSelf.dataReady = YES;
+			}
+			else {
+#ifdef XRG_DEBUG
+				NSLog(@"[XRGURL] Failed Loading %@: %@", strongSelf.urlString, error.localizedDescription);
+#endif
+				strongSelf.errorOccurred = YES;
+			}
+		});
+	}];
+	self.dataTask = task;
+	[task resume];
 }
 
 // Returns whether or not the URL is ready to load.
 - (BOOL) prepareForURLLoad {
 	// Check to make sure we have a valid NSURL object.
 	if (self.urlString == nil) {
-#ifdef XRG_DEBUG
-		NSLog(@"[XRGURL prepareForURLLoad] Error:  Attempted to load URL with empty URL String.");
-#endif
 		return NO;
 	}
 	
@@ -199,9 +197,6 @@ NSString		*userAgent = nil;
 		[self setURL:[NSURL URLWithString:self.urlString]];
 		
 		if (self.url == nil) {
-#ifdef XRG_DEBUG
-			NSLog(@"[XRGURL prepareForURLLoad] Error:  Failed to initialize NSURL with urlString: %@.", urlString);
-#endif
 			return NO;
 		}
 	}
@@ -215,7 +210,8 @@ NSString		*userAgent = nil;
 }
 
 - (void) cancelLoading {
-	if (self.urlConnection != nil) [self.urlConnection cancel];
+	[self.dataTask cancel];
+	self.dataTask = nil;
     
 	[self setData:nil];
     
@@ -227,52 +223,6 @@ NSString		*userAgent = nil;
 #pragma mark Status Methods
 - (BOOL) haveGoodURL {
     return (self.url != nil);
-}
-
-#pragma mark Notifications
-- (void) connection:(NSURLConnection *)connection didReceiveData:(NSData *)data {
-	if (self.urlConnection == connection) {
-		[self appendData:data];
-	}
-	else {
-#ifdef XRG_DEBUG
-		NSLog(@"[XRGURL]  Hmm, we got data but the connections didn't match");
-#endif
-	}
-}
-
--(void) connectionDidFinishLoading:(NSURLConnection *)connection {
-	if (self.urlConnection == connection) {
-		self.dataReady = YES;
-		self.isLoading = NO;
-		
-#ifdef XRG_DEBUG
-		NSLog(@"[XRGURL] Finished Loading %@", urlString);
-#endif
-	}
-	else {
-#ifdef XRG_DEBUG
-		NSLog(@"[XRGURL]  Hmm, we finished loading but the connections didn't match");
-#endif
-	}
-}
-
-- (void) connection:(NSURLConnection *)connection didFailWithError:(NSError *)error {
-#ifdef XRG_DEBUG
-	NSLog(@"[XRGURL] Failed Loading %@: %@", urlString, [error localizedDescription]);
-#endif
-	
-	self.isLoading = NO;
-	self.errorOccurred = YES;
-}
-
-// Request got redirected.
-- (NSURLRequest *) connection:(NSURLConnection *)connection willSendRequest:(NSURLRequest *)request redirectResponse:(NSURLResponse *)redirectResponse {
-#ifdef XRG_DEBUG
-	NSLog(@"[XRGURL] Connection is redirecting.");
-#endif
-	
-	return request;
 }
 
 @end

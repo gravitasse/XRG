@@ -25,6 +25,9 @@
 //
 
 #import "XRGBackgroundView.h"
+#import "XRGCompat.h"
+#import "XRGThemes.h"
+#import "definitions.h"
 #import "XRGGraphWindow.h"
 #import "XRGGenericView.h"
 #import "XRGAppDelegate.h"
@@ -55,7 +58,7 @@
     self.clickedMinimized = NO;
     lastWidth = [self frame].size.width;
     
-    [self registerForDraggedTypes:@[NSFilenamesPboardType]];
+    [self registerForDraggedTypes:@[NSPasteboardTypeFileURL]];
     
     [parentWindow setBackgroundView: self];
 }
@@ -371,6 +374,10 @@
     
     [myMenu addItem:[NSMenuItem separatorItem]];
 
+    [self addAppearanceItemsToMenu:myMenu];
+
+    [myMenu addItem:[NSMenuItem separatorItem]];
+
     if (uiIsHidden) {
         tMI = [[NSMenuItem alloc] initWithTitle:@"Show XRG Dock Icon" action:@selector(showUI:) keyEquivalent:@""];
         [myMenu addItem:tMI];
@@ -386,6 +393,54 @@
     [myMenu addItem:tMI];
     
     return myMenu;
+}
+
+- (void)addAppearanceItemsToMenu:(NSMenu *)menu {
+    NSString *currentTheme = [[NSUserDefaults standardUserDefaults] stringForKey:XRG_themeName];
+
+    NSMenu *themeMenu = [[NSMenu alloc] initWithTitle:@"Theme"];
+    for (NSString *themeName in [XRGThemes themeNames]) {
+        NSMenuItem *themeItem = [[NSMenuItem alloc] initWithTitle:themeName action:@selector(applyThemeFromMenu:) keyEquivalent:@""];
+        themeItem.target = self;
+        themeItem.representedObject = themeName;
+        themeItem.state = [themeName isEqualToString:currentTheme] ? NSControlStateValueOn : NSControlStateValueOff;
+        [themeMenu addItem:themeItem];
+    }
+    [themeMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *customize = [[NSMenuItem alloc] initWithTitle:@"Customize Colors..." action:@selector(openAppearancePreferences:) keyEquivalent:@""];
+    customize.target = self;
+    [themeMenu addItem:customize];
+
+    NSMenuItem *themeItem = [[NSMenuItem alloc] initWithTitle:@"Theme" action:nil keyEquivalent:@""];
+    themeItem.submenu = themeMenu;
+    [menu addItem:themeItem];
+
+    NSMenuItem *modern = [[NSMenuItem alloc] initWithTitle:@"Modern Graph Style" action:@selector(toggleModernGraphs:) keyEquivalent:@""];
+    modern.target = self;
+    modern.state = [appSettings modernGraphs] ? NSControlStateValueOn : NSControlStateValueOff;
+    [menu addItem:modern];
+
+    NSMenuItem *meter = [[NSMenuItem alloc] initWithTitle:@"Show Menu Bar Meter" action:@selector(toggleMenuBarMeter:) keyEquivalent:@""];
+    meter.target = self;
+    meter.state = [appSettings showMenuBarMeter] ? NSControlStateValueOn : NSControlStateValueOff;
+    [menu addItem:meter];
+}
+
+- (void)applyThemeFromMenu:(NSMenuItem *)sender {
+    if (![sender.representedObject isKindOfClass:[NSString class]]) return;
+    [parentWindow applyThemeNamed:sender.representedObject];
+}
+
+- (void)toggleModernGraphs:(NSMenuItem *)sender {
+    [parentWindow setModernGraphs:![appSettings modernGraphs]];
+}
+
+- (void)toggleMenuBarMeter:(NSMenuItem *)sender {
+    [parentWindow setShowMenuBarMeter:![appSettings showMenuBarMeter]];
+}
+
+- (void)openAppearancePreferences:(id)sender {
+    [[parentWindow controller] showPrefsWithPanel:@"Appearance"];
 }
 
 - (void)openAboutBox:(NSEvent *)theEvent {
@@ -405,7 +460,10 @@
     
     [[NSUserDefaults standardUserDefaults] setBool:uiIsHidden forKey:XRG_isDockIconHidden];
     
-    NSRunInformationalAlertPanel(@"Hiding the XRG Dock Icon", @"Please re-launch XRG for changes to take effect.", @"OK", nil, nil);
+    NSString *message = [appSettings showMenuBarMeter]
+        ? @"Please re-launch XRG for changes to take effect.  You can reach XRG from its menu bar meter."
+        : @"Please re-launch XRG for changes to take effect.  Tip: turn on Show Menu Bar Meter so XRG stays one click away.";
+    [XRGCompat showAlertWithTitle:@"Hiding the XRG Dock Icon" message:message];
 }
 
 - (void)showUI:(NSEvent *)theEvent {
@@ -420,66 +478,32 @@
 } 
 
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender {
-    NSPasteboard *pasteBoard;
-    NSDragOperation sourceDragMask;
+    if (!([sender draggingSourceOperationMask] & NSDragOperationCopy)) return NSDragOperationNone;
 
-    sourceDragMask = [sender draggingSourceOperationMask];
-    pasteBoard = [sender draggingPasteboard];
-
-    if ( [[pasteBoard types] containsObject:NSFilenamesPboardType] ) {
-        if (sourceDragMask & NSDragOperationCopy) {
-            NSArray *files = [pasteBoard propertyListForType:NSFilenamesPboardType];
-            if ([files count] == 1 && [files[0] hasSuffix:@".xtf"]) {
-                return NSDragOperationCopy;
-            }
-            else {
-                return NSDragOperationNone;
-            }
-        }
+    NSArray<NSURL *> *urls = [[sender draggingPasteboard] readObjectsForClasses:@[[NSURL class]] options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}];
+    if (urls.count == 1 && [urls[0].pathExtension isEqualToString:@"xtf"]) {
+        return NSDragOperationCopy;
     }
+
     return NSDragOperationNone;
-}    
+}
 
 - (BOOL)performDragOperation:(id <NSDraggingInfo>)sender {
-    NSPasteboard *pasteBoard = [sender draggingPasteboard];
-    
-    if ([[pasteBoard types] containsObject:NSFilenamesPboardType]) {
-        NSArray *files = [pasteBoard propertyListForType:NSFilenamesPboardType];
-        
-        // Check the same conditions as in draggingEntered:
-        if ([files count] == 1 && [files[0] hasSuffix:@".xtf"]) {
-            NSString *path;
-            NSData *themeData;
-            NSString *error;        
-            NSPropertyListFormat format;
-            NSDictionary *themeDictionary;
-            
-            /* if successful, open file under designated name */
-            path = files[0];
+    NSArray<NSURL *> *urls = [[sender draggingPasteboard] readObjectsForClasses:@[[NSURL class]] options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}];
 
-            themeData = [NSData dataWithContentsOfFile:path];
-            
-            if ([themeData length] == 0) {
-                NSRunInformationalAlertPanel(@"Error", @"The theme file dragged is not a valid theme file.", @"OK", nil, nil);
-            }
+    // Check the same conditions as in draggingEntered:
+    if (urls.count != 1 || ![urls[0].pathExtension isEqualToString:@"xtf"]) return NO;
 
-            themeDictionary = [NSPropertyListSerialization propertyListFromData:themeData
-                                                               mutabilityOption:NSPropertyListImmutable
-                                                                         format:&format
-                                                               errorDescription:&error];
-                                                               
-            if (!themeDictionary) {
-                NSRunInformationalAlertPanel(@"Error", @"The theme file dragged is not a valid theme file.", @"OK", nil, nil);
-				NSLog(@"%@", error);
-            }
-            else {
-				[appSettings readXTFDictionary:themeDictionary];                
-                [self setNeedsDisplay:YES];
-            }
-        }
+    NSDictionary *themeDictionary = [XRGCompat dictionaryFromPropertyListData:[NSData dataWithContentsOfURL:urls[0]]];
+    if (!themeDictionary) {
+        [XRGCompat showAlertWithTitle:@"Error" message:@"The theme file dragged is not a valid theme file."];
+        return NO;
     }
-    	
-	[[(XRGAppDelegate *)[NSApp delegate] prefController] setUpColorPanel];
+
+    if (![appSettings readXTFDictionary:themeDictionary]) return NO;
+
+    [parentWindow themeDidChange];
+    [[(XRGAppDelegate *)[NSApp delegate] prefController] setUpColorPanel];
 
     return YES;
 }

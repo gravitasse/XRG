@@ -25,12 +25,29 @@
 //
 
 #import "XRGAppDelegate.h"
+#import "XRGCompat.h"
 #import "XRGGraphWindow.h"
+
+@interface XRGAppDelegate ()
+@property (strong) NSArray *preferencesNibObjects;
+@end
 
 @implementation XRGAppDelegate
 
+- (void)loadPreferencesNibIfNeeded {
+    if (self.prefController) return;
+
+    NSArray *topLevelObjects = nil;
+    if ([[NSBundle mainBundle] loadNibNamed:@"Preferences" owner:self topLevelObjects:&topLevelObjects]) {
+        self.preferencesNibObjects = topLevelObjects;
+    }
+    else {
+        NSLog(@"[XRGAppDelegate] Failed to load the Preferences nib.");
+    }
+}
+
 - (IBAction) showPrefs:(id)sender {
-    if(!self.prefController) [NSBundle loadNibNamed:@"Preferences.nib" owner:self];
+    [self loadPreferencesNibIfNeeded];
 	
 	// Refresh the temperature settings to pick up any new sensors.
     [self.prefController setUpTemperaturePanel];
@@ -38,7 +55,7 @@
 }
 
 - (void) showPrefsWithPanel:(NSString *)panelName {
-    if (!self.prefController) [NSBundle loadNibNamed:@"Preferences.nib" owner:self];
+    [self loadPreferencesNibIfNeeded];
 
 	// Refresh the temperature settings to pick up any new sensors.
     [self.prefController setUpTemperaturePanel];
@@ -97,6 +114,10 @@
 		[self.xrgGraphWindow.backgroundView setClickedMinimized:YES];
 	}
 
+    if (self.xrgGraphWindow.appSettings.showMenuBarMeter) {
+        [self.xrgGraphWindow setShowMenuBarMeter:YES];
+    }
+
     if ([[NSUserDefaults standardUserDefaults] boolForKey:XRG_showSensorWindow]) {
         [self openSensorWindow:self];
     }
@@ -115,32 +136,19 @@
 
 - (BOOL)application:(NSApplication *)theApplication openFile:(NSString *)filename {
     if ([filename length] == 0) return NO;
-    
-	NSData *themeData = [NSData dataWithContentsOfFile:filename];
-	
-	if ([themeData length] == 0) {
-		NSRunInformationalAlertPanel(@"Error", @"The theme file dragged is not a valid theme file.", @"OK", nil, nil);
-	}
-	
-	NSString *error = nil;
-	NSPropertyListFormat format;
-	NSDictionary *themeDictionary = [NSPropertyListSerialization propertyListFromData:themeData
-																	 mutabilityOption:NSPropertyListImmutable
-																			   format:&format
-																	 errorDescription:&error];
-	
-	if (!themeDictionary) {
-		NSRunInformationalAlertPanel(@"Error", @"The theme file dragged is not a valid theme file.", @"OK", nil, nil);
-		NSLog(@"%@", error);
-	}
-	else {
-		[self.xrgGraphWindow.appSettings readXTFDictionary:themeDictionary];
-		[self.xrgGraphWindow display];
-	}
 
-	[self.prefController setUpColorPanel];
+    NSDictionary *themeDictionary = [XRGCompat dictionaryFromPropertyListData:[NSData dataWithContentsOfFile:filename]];
+    if (!themeDictionary) {
+        [XRGCompat showAlertWithTitle:@"Error" message:@"The theme file opened is not a valid theme file."];
+        return NO;
+    }
 
-	return YES;
+    if (![self.xrgGraphWindow.appSettings readXTFDictionary:themeDictionary]) return NO;
+
+    [self.xrgGraphWindow themeDidChange];
+    [self.prefController setUpColorPanel];
+
+    return YES;
 }
 
 - (XRGSettings *)appSettings {

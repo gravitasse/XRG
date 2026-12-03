@@ -149,14 +149,28 @@
             }
         }
     }
+    // Nothing to draw if every sample was empty (and, for a line graph, writing to
+    // points[currentPointIndex - 1] would be out of bounds).
+    if (currentPointIndex <= 1 - filledOffset) return;
+
     // close any gap at the edge of the graph resulting from floating point rounding of dx
     points[currentPointIndex - 1].x = origin.x + rect.size.width;
     
     if (filled) points[currentPointIndex] = NSMakePoint(origin.x + rect.size.width, origin.y);
 
+    NSInteger pointCount = currentPointIndex + (1 - filledOffset);
+
+    if ([appSettings modernGraphs]) {
+        // The data points without the two baseline corners that close a filled area.
+        NSPoint *edgePoints = filled ? points + 1 : points;
+        NSInteger edgeCount = filled ? currentPointIndex - 1 : pointCount;
+        [self drawModernGraphWithPoints:points count:pointCount edgePoints:edgePoints edgeCount:edgeCount inRect:rect flipped:flipped filled:filled color:color];
+        return;
+    }
+
     [color set];
     NSBezierPath *bp = [NSBezierPath bezierPath];
-    [bp appendBezierPathWithPoints:points count:(currentPointIndex + (1 - filledOffset))];
+    [bp appendBezierPathWithPoints:points count:pointCount];
     if (filled) {
         [bp setLineWidth:0.0f];
         [bp setFlatness: 0.6f];
@@ -170,8 +184,76 @@
         [bp setLineJoinStyle:NSRoundLineJoinStyle];
         [bp stroke];
 	}
-        
-    [bp removeAllPoints];
+}
+
+#pragma mark - Modern rendering
+
+// Lightens (positive amount) or darkens (negative amount) a color, keeping its alpha.
++ (NSColor *)color:(NSColor *)color shiftedBy:(CGFloat)amount {
+    NSColor *rgb = [color colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
+    if (rgb == nil) return color;
+
+    NSColor *target = amount >= 0 ? [NSColor whiteColor] : [NSColor blackColor];
+    NSColor *shifted = [[rgb blendedColorWithFraction:fabs(amount) ofColor:target] colorUsingColorSpace:[NSColorSpace sRGBColorSpace]];
+    return [(shifted ?: rgb) colorWithAlphaComponent:rgb.alphaComponent];
+}
+
+- (void)drawModernGraphWithPoints:(NSPoint *)points count:(NSInteger)count edgePoints:(NSPoint *)edgePoints edgeCount:(NSInteger)edgeCount inRect:(NSRect)rect flipped:(BOOL)flipped filled:(BOOL)filled color:(NSColor *)color {
+    if (color.alphaComponent <= 0.001) return;
+
+    NSColor *edgeColor = [XRGGenericView color:color shiftedBy:0.35];
+
+    if (filled && count > 2) {
+        // Area: a gradient that is brightest at the peak and darker toward the baseline.  The gradient
+        // spans the whole graph rect (not the path), so a color always means the same height.
+        NSBezierPath *area = [NSBezierPath bezierPath];
+        [area appendBezierPathWithPoints:points count:count];
+        [area closePath];
+
+        NSGradient *gradient = [[NSGradient alloc] initWithStartingColor:[XRGGenericView color:color shiftedBy:-0.55]
+                                                             endingColor:[XRGGenericView color:color shiftedBy:0.12]];
+        [NSGraphicsContext saveGraphicsState];
+        [area addClip];
+        [gradient drawInRect:rect angle:flipped ? -90 : 90];
+        [NSGraphicsContext restoreGraphicsState];
+    }
+
+    if (edgeCount < 2) return;
+
+    // Edge: a crisp, bright line along the data with a soft glow in the same hue.
+    NSBezierPath *edge = [NSBezierPath bezierPath];
+    [edge appendBezierPathWithPoints:edgePoints count:edgeCount];
+    edge.lineWidth = filled ? 1.25 : 1.5;
+    edge.lineCapStyle = NSLineCapStyleRound;
+    edge.lineJoinStyle = NSLineJoinStyleRound;
+
+    NSShadow *glow = [[NSShadow alloc] init];
+    glow.shadowBlurRadius = 4.0;
+    glow.shadowOffset = NSZeroSize;
+    glow.shadowColor = [color colorWithAlphaComponent:MIN(1.0, color.alphaComponent * 0.9)];
+
+    [NSGraphicsContext saveGraphicsState];
+    NSRectClip(rect);
+    [glow set];
+    [edgeColor set];
+    [edge stroke];
+    [NSGraphicsContext restoreGraphicsState];
+}
+
+- (void)fillBarRect:(NSRect)rect color:(NSColor *)color horizontal:(BOOL)horizontal {
+    if (rect.size.width <= 0 || rect.size.height <= 0) return;
+
+    if (![appSettings modernGraphs]) {
+        [color set];
+        NSRectFill(rect);
+        return;
+    }
+
+    CGFloat radius = MIN(2.0, MIN(rect.size.width, rect.size.height) / 2.0);
+    NSBezierPath *bar = [NSBezierPath bezierPathWithRoundedRect:rect xRadius:radius yRadius:radius];
+    NSGradient *gradient = [[NSGradient alloc] initWithStartingColor:[XRGGenericView color:color shiftedBy:-0.35]
+                                                         endingColor:[XRGGenericView color:color shiftedBy:0.15]];
+    [gradient drawInBezierPath:bar angle:horizontal ? 0 : 90];
 }
 
 - (void)drawRangedGraphWithDataFromDataSet:(XRGDataSet *)dataSet upperBound:(CGFloat)max lowerBound:(CGFloat)min inRect:(NSRect)rect flipped:(BOOL)flipped filled:(BOOL)filled color:(NSColor *)color {
@@ -202,14 +284,16 @@
 
     [gc setShouldAntialias:[appSettings antiAliasing]];
 
-    [[appSettings graphFG1Color] set];
+    NSColor *barColor = [appSettings graphFG1Color];
+    double range = (max - min) == 0 ? 1 : (max - min);
     for (NSInteger i = 0; i < values.count; i++) {
         if ((i == 1) && (values.count == 2)) {
-            [[appSettings graphFG2Color] set];
+            barColor = [appSettings graphFG2Color];
         }
         
         double value = [values[i] doubleValue];
-        CGContextFillRect(gc.CGContext, CGRectMake(barRect.origin.x, barRect.origin.y, MAX(1, ((value - min) / (max - min)) * barRect.size.width), (i == 0) ? barRect.size.height : floor(barRect.size.height - spacing)));
+        CGFloat width = MIN(barRect.size.width, MAX(1, ((value - min) / range) * barRect.size.width));
+        [self fillBarRect:NSMakeRect(barRect.origin.x, barRect.origin.y, width, (i == 0) ? barRect.size.height : floor(barRect.size.height - spacing)) color:barColor horizontal:YES];
         barRect.origin.y -= barRect.size.height;
     }
 

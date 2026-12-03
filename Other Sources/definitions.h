@@ -67,6 +67,9 @@ typedef struct network_interface_stats {
 #define XRG_minimizeUpDown              @"minimizeUpDown"
 #define XRG_windowIsMinimized			@"windowIsMinimized"
 #define XRG_isDockIconHidden            @"isDockIconHidden"
+#define XRG_modernGraphs                @"modernGraphs"
+#define XRG_showMenuBarMeter            @"showMenuBarMeter"
+#define XRG_themeName                   @"themeName"
 
 #define XRG_backgroundColor				@"backgroundColor"
 #define XRG_graphBGColor				@"graphBGColor"

@@ -211,9 +211,9 @@
         NSRect cpuRect = graphRect;
         cpuRect.size.width /= numCPUs;
 
-        [[appSettings graphFG1Color] set];
         for (NSInteger i = 0; i < numCPUs; i++) {
-            NSRectFill(NSMakeRect(cpuRect.origin.x, cpuRect.origin.y, (int)(cpuRect.size.width - 1), [sortedValues[i] floatValue] / 100. * cpuRect.size.height));
+            CGFloat barHeight = MIN(1.0, MAX(0.0, [sortedValues[i] floatValue] / 100.)) * cpuRect.size.height;
+            [self fillBarRect:NSMakeRect(cpuRect.origin.x, cpuRect.origin.y, (int)(cpuRect.size.width - 1), barHeight) color:[appSettings graphFG1Color] horizontal:NO];
             cpuRect.origin.x += cpuRect.size.width;
         }
 
@@ -353,7 +353,7 @@
     // Need to get our process list.
 	[processMiner graphUpdate:nil];
 	NSArray *sortedProcesses = [processMiner processesSortedByCPUUsage];
-	for (NSInteger i = 0; i < 10; i++) {
+	for (NSInteger i = 0; i < MIN(10, (NSInteger)sortedProcesses.count); i++) {
 		NSDictionary *process = sortedProcesses[i];
 		CGFloat cpu = [process[XRGProcessPercentCPU] floatValue];
 		NSInteger pid = [process[XRGProcessID] intValue];

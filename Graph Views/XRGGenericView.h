@@ -61,6 +61,12 @@
 
 - (void)fillRect:(NSRect)rect withColor:(NSColor *)color;
 
+/// Fills a bar (a meter or a per-core CPU bar), with the modern gradient style when it is enabled.
+- (void)fillBarRect:(NSRect)rect color:(NSColor *)color horizontal:(BOOL)horizontal;
+
+/// Lightens (positive amount) or darkens (negative amount) a color, keeping its alpha.
++ (NSColor *)color:(NSColor *)color shiftedBy:(CGFloat)amount;
+
 - (void)drawLeftText:(NSString *)leftText centerText:(NSString *)centerText rightText:(NSString *)rightText inRect:(CGRect)rect;
 
 - (BOOL)shouldDrawMiniGraph;

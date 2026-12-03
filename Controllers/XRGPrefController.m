@@ -25,6 +25,7 @@
 //
 
 #import "XRGPrefController.h"
+#import "XRGCompat.h"
 #import "XRGAppDelegate.h"
 #import "XRGGraphWindow.h"
 #import "definitions.h"
@@ -176,31 +177,31 @@
     [defs setFloat: [textTransparency floatValue]       forKey:XRG_textTransparency];
     
     [defs setObject:
-        [NSArchiver archivedDataWithRootObject: [backgroundColorWell color]]
+        [XRGCompat archivedDataWithObject:[backgroundColorWell color]]
         forKey: XRG_backgroundColor
     ];
     [defs setObject:
-        [NSArchiver archivedDataWithRootObject:[graphBGColorWell color]]
+        [XRGCompat archivedDataWithObject:[graphBGColorWell color]]
         forKey: XRG_graphBGColor
     ];
     [defs setObject:
-        [NSArchiver archivedDataWithRootObject:[graphFG1ColorWell color]]
+        [XRGCompat archivedDataWithObject:[graphFG1ColorWell color]]
         forKey: XRG_graphFG1Color
     ];
     [defs setObject:
-        [NSArchiver archivedDataWithRootObject: [graphFG2ColorWell color]]
+        [XRGCompat archivedDataWithObject:[graphFG2ColorWell color]]
         forKey: XRG_graphFG2Color
     ];
     [defs setObject:
-        [NSArchiver archivedDataWithRootObject: [graphFG3ColorWell color]]
+        [XRGCompat archivedDataWithObject:[graphFG3ColorWell color]]
         forKey: XRG_graphFG3Color
     ];
     [defs setObject:
-        [NSArchiver archivedDataWithRootObject: [borderColorWell color]]
+        [XRGCompat archivedDataWithObject:[borderColorWell color]]
         forKey: XRG_borderColor
     ];
     [defs setObject:
-        [NSArchiver archivedDataWithRootObject: [textColorWell color]]
+        [XRGCompat archivedDataWithObject:[textColorWell color]]
         forKey: XRG_textColor
     ];
     
@@ -327,7 +328,7 @@
         
     [defs setInteger:[windowLevel indexOfSelectedItem] - 1 forKey:XRG_windowLevel];
     
-    [defs setObject:[NSArchiver archivedDataWithRootObject:self.xrgGraphWindow.appSettings.graphFont] forKey:XRG_graphFont];
+    [defs setObject:[XRGCompat archivedDataWithObject:self.xrgGraphWindow.appSettings.graphFont] forKey:XRG_graphFont];
     
     [defs synchronize];
     [window orderOut:nil];
@@ -838,168 +839,71 @@
 	[showDJIA setState:self.xrgGraphWindow.appSettings.showDJIA ? NSOnState : NSOffState];
 }
 
-- (IBAction)loadTheme:(id)sender {                   
-    NSArray *fileTypes = @[@"xtf"];
-    NSOpenPanel *oPanel = [NSOpenPanel openPanel];
-
-    [oPanel setAllowsMultipleSelection:NO];
-    [oPanel setCanChooseFiles:YES];
-    [oPanel beginSheetForDirectory:NSHomeDirectory() 
-                              file:@"" 
-                             types:fileTypes 
-                    modalForWindow:window 
-                     modalDelegate:self 
-                    didEndSelector:@selector(loadTheme2:returnCode:contextInfo:) 
-                       contextInfo:nil];
+- (void)showErrorSheetWithMessage:(NSString *)message {
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.alertStyle = NSAlertStyleWarning;
+    alert.messageText = @"Error";
+    alert.informativeText = message;
+    [alert addButtonWithTitle:@"OK"];
+    [alert beginSheetModalForWindow:window completionHandler:nil];
 }
 
-- (void)loadTheme2:(NSOpenPanel *)sheet returnCode:(int)returnCode contextInfo:(void  *)contextInfo {
-    ;
-    NSData *themeData;
-    NSString *error;        
-    NSPropertyListFormat format;
-    NSDictionary *themeDictionary;
-    
-    /* if successful, open file under designated name */
-    if (returnCode == NSOKButton) {
-        NSArray *filenames = [sheet URLs];
-        NSURL *path = filenames[0];
+- (IBAction)loadTheme:(id)sender {
+    NSOpenPanel *oPanel = [NSOpenPanel openPanel];
+    oPanel.allowsMultipleSelection = NO;
+    oPanel.canChooseFiles = YES;
+    oPanel.canChooseDirectories = NO;
+    oPanel.allowedFileTypes = @[@"xtf"];
+    oPanel.directoryURL = [NSURL fileURLWithPath:NSHomeDirectory() isDirectory:YES];
 
-        themeData = [NSData dataWithContentsOfURL:path];
-        
-        if ([themeData length] == 0) {
-            NSRunInformationalAlertPanel(@"Error", @"The theme file specified is not a valid theme file.", @"Okay", nil, nil);
-        }
+    [oPanel beginSheetModalForWindow:window completionHandler:^(NSModalResponse result) {
+        if (result != NSModalResponseOK || oPanel.URLs.count == 0) return;
 
-        themeDictionary = [NSPropertyListSerialization propertyListFromData:themeData
-                                                           mutabilityOption:NSPropertyListImmutable
-                                                                     format:&format
-                                                           errorDescription:&error];
-                                                           
+        NSDictionary *themeDictionary = [XRGCompat dictionaryFromPropertyListData:[NSData dataWithContentsOfURL:oPanel.URLs[0]]];
         if (!themeDictionary) {
-            NSRunInformationalAlertPanel(@"Error", @"The theme file specified is not a valid theme file.", @"Okay", nil, nil);
-            NSLog(@"%@", error);
+            [XRGCompat showAlertWithTitle:@"Error" message:@"The theme file specified is not a valid theme file."];
+            return;
         }
-        else {
-            @try {
-                NSData *d = themeDictionary[XRG_backgroundColor];
-                [backgroundColorWell setColor:[NSUnarchiver unarchiveObjectWithData:d]];
-                
-                d = themeDictionary[XRG_graphBGColor];
-                [graphBGColorWell setColor:[NSUnarchiver unarchiveObjectWithData:d]];
-                
-                d = themeDictionary[XRG_graphFG1Color];
-                [graphFG1ColorWell setColor:[NSUnarchiver unarchiveObjectWithData:d]];
-                
-                d = themeDictionary[XRG_graphFG2Color];
-                [graphFG2ColorWell setColor:[NSUnarchiver unarchiveObjectWithData:d]];
-                
-                d = themeDictionary[XRG_graphFG3Color];
-                [graphFG3ColorWell setColor:[NSUnarchiver unarchiveObjectWithData:d]];
-                
-                d = themeDictionary[XRG_borderColor];
-                [borderColorWell setColor:[NSUnarchiver unarchiveObjectWithData:d]];
-                
-                d = themeDictionary[XRG_textColor];
-                [textColorWell setColor:[NSUnarchiver unarchiveObjectWithData:d]];
-                
-                NSNumber *n = (NSNumber *)themeDictionary[XRG_backgroundTransparency];
-                [backgroundTransparency setFloatValue: [n floatValue]];
-                
-                n = (NSNumber *)themeDictionary[XRG_graphBGTransparency];
-                [graphBGTransparency setFloatValue:    [n floatValue]];
-                
-                n = (NSNumber *)themeDictionary[XRG_graphFG1Transparency];
-                [graphFG1Transparency setFloatValue:   [n floatValue]];
-                
-                n = (NSNumber *)themeDictionary[XRG_graphFG2Transparency];
-                [graphFG2Transparency setFloatValue:   [n floatValue]];
-                
-                n = (NSNumber *)themeDictionary[XRG_graphFG3Transparency];
-                [graphFG3Transparency setFloatValue:   [n floatValue]];
-                
-                n = (NSNumber *)themeDictionary[XRG_borderTransparency];
-                [borderTransparency setFloatValue:     [n floatValue]];
-                
-                n = (NSNumber *)themeDictionary[XRG_textTransparency];
-                [textTransparency setFloatValue:       [n floatValue]];
-                
-                [self.xrgGraphWindow setObjectsToColor:backgroundColorWell];
-                [self.xrgGraphWindow setObjectsToColor:graphBGColorWell];
-                [self.xrgGraphWindow setObjectsToColor:graphFG1ColorWell];
-                [self.xrgGraphWindow setObjectsToColor:graphFG2ColorWell];
-                [self.xrgGraphWindow setObjectsToColor:graphFG3ColorWell];
-                [self.xrgGraphWindow setObjectsToColor:borderColorWell];
-                [self.xrgGraphWindow setObjectsToColor:textColorWell];
-    
-                [self.xrgGraphWindow setObjectsToTransparency:backgroundTransparency];
-                [self.xrgGraphWindow setObjectsToTransparency:graphBGTransparency];
-                [self.xrgGraphWindow setObjectsToTransparency:graphFG1Transparency];
-                [self.xrgGraphWindow setObjectsToTransparency:graphFG2Transparency];
-                [self.xrgGraphWindow setObjectsToTransparency:graphFG3Transparency];
-                [self.xrgGraphWindow setObjectsToTransparency:borderTransparency];
-                [self.xrgGraphWindow setObjectsToTransparency:textTransparency];
-            } @catch (NSException *e) {
-                NSRunInformationalAlertPanel(@"Error", @"The theme file specified is not a valid theme file.", @"Okay", nil, nil);
-            }
+
+        if ([self.xrgGraphWindow.appSettings readXTFDictionary:themeDictionary]) {
+            [self setUpColorPanel];
+            [self.xrgGraphWindow themeDidChange];
         }
-    }
+    }];
 }
 
 - (IBAction)saveTheme:(id)sender {
     NSSavePanel *sp = [NSSavePanel savePanel];
-    
-    [sp setAllowedFileTypes:@[@"xtf"]];
-    /* display the NSSavePanel */
-    [sp beginSheetForDirectory:NSHomeDirectory() 
-                          file:@"My Theme.xtf" 
-                modalForWindow:window 
-                 modalDelegate:self 
-                didEndSelector:@selector(saveTheme2:returnCode:contextInfo:) 
-                   contextInfo:nil];
-}
-    
-- (void)saveTheme2:(NSSavePanel *)sheet returnCode:(int)returnCode contextInfo:(void  *)contextInfo {
-    NSData *xmlData;
-    NSString *error;        
-    
-    /* if successful, save file under designated name */
-    if (returnCode == NSOKButton) {
-        NSURL *path = [sheet URL];
-        
-        // Create the property dictionary
+    sp.allowedFileTypes = @[@"xtf"];
+    sp.directoryURL = [NSURL fileURLWithPath:NSHomeDirectory() isDirectory:YES];
+    sp.nameFieldStringValue = @"My Theme.xtf";
+
+    [sp beginSheetModalForWindow:window completionHandler:^(NSModalResponse result) {
+        if (result != NSModalResponseOK || sp.URL == nil) return;
+
         NSMutableDictionary *colorPrefs = [NSMutableDictionary dictionary];
 
-        colorPrefs[XRG_backgroundTransparency] = @([backgroundTransparency floatValue]);
-        colorPrefs[XRG_graphBGTransparency] = @([graphBGTransparency floatValue]);
-        colorPrefs[XRG_graphFG1Transparency] = @([graphFG1Transparency floatValue]);
-        colorPrefs[XRG_graphFG2Transparency] = @([graphFG2Transparency floatValue]);
-        colorPrefs[XRG_graphFG3Transparency] = @([graphFG3Transparency floatValue]);
-        colorPrefs[XRG_borderTransparency] = @([borderTransparency floatValue]);
-        colorPrefs[XRG_textTransparency] = @([textTransparency floatValue]);
-        
-                //[NSArchiver archivedDataWithRootObject:[c copy]]
+        colorPrefs[XRG_backgroundTransparency] = @([self->backgroundTransparency floatValue]);
+        colorPrefs[XRG_graphBGTransparency]    = @([self->graphBGTransparency floatValue]);
+        colorPrefs[XRG_graphFG1Transparency]   = @([self->graphFG1Transparency floatValue]);
+        colorPrefs[XRG_graphFG2Transparency]   = @([self->graphFG2Transparency floatValue]);
+        colorPrefs[XRG_graphFG3Transparency]   = @([self->graphFG3Transparency floatValue]);
+        colorPrefs[XRG_borderTransparency]     = @([self->borderTransparency floatValue]);
+        colorPrefs[XRG_textTransparency]       = @([self->textTransparency floatValue]);
 
-        colorPrefs[XRG_backgroundColor] = [NSArchiver archivedDataWithRootObject:[backgroundColorWell color]];
-        colorPrefs[XRG_graphBGColor] = [NSArchiver archivedDataWithRootObject:[graphBGColorWell color]];
-        colorPrefs[XRG_graphFG1Color] = [NSArchiver archivedDataWithRootObject:[graphFG1ColorWell color]];
-        colorPrefs[XRG_graphFG2Color] = [NSArchiver archivedDataWithRootObject:[graphFG2ColorWell color]];
-        colorPrefs[XRG_graphFG3Color] = [NSArchiver archivedDataWithRootObject:[graphFG3ColorWell color]];
-        colorPrefs[XRG_borderColor] = [NSArchiver archivedDataWithRootObject:[borderColorWell color]];
-        colorPrefs[XRG_textColor] = [NSArchiver archivedDataWithRootObject:[textColorWell color]];
-                    
-        xmlData = [NSPropertyListSerialization dataFromPropertyList:colorPrefs
-                                                             format:NSPropertyListXMLFormat_v1_0
-                                                   errorDescription:&error];
-        if (xmlData) {
-            if (![xmlData writeToURL:path atomically:YES]) {
-                NSRunInformationalAlertPanel(@"Error", @"Could not save the theme to that location.", @"Okay", nil, nil);
-            }
+        colorPrefs[XRG_backgroundColor] = [XRGCompat archivedDataWithObject:[self->backgroundColorWell color]];
+        colorPrefs[XRG_graphBGColor]    = [XRGCompat archivedDataWithObject:[self->graphBGColorWell color]];
+        colorPrefs[XRG_graphFG1Color]   = [XRGCompat archivedDataWithObject:[self->graphFG1ColorWell color]];
+        colorPrefs[XRG_graphFG2Color]   = [XRGCompat archivedDataWithObject:[self->graphFG2ColorWell color]];
+        colorPrefs[XRG_graphFG3Color]   = [XRGCompat archivedDataWithObject:[self->graphFG3ColorWell color]];
+        colorPrefs[XRG_borderColor]     = [XRGCompat archivedDataWithObject:[self->borderColorWell color]];
+        colorPrefs[XRG_textColor]       = [XRGCompat archivedDataWithObject:[self->textColorWell color]];
+
+        NSData *xmlData = [XRGCompat propertyListDataFromDictionary:colorPrefs];
+        if (!xmlData || ![xmlData writeToURL:sp.URL atomically:YES]) {
+            [XRGCompat showAlertWithTitle:@"Error" message:@"Could not save the theme to that location."];
         }
-        else {
-            NSLog(@"%@", error);
-        }
-    }
+    }];
 }
 
 - (NSWindow *)window {
@@ -1037,13 +941,13 @@
 - (IBAction)setNetMinGraphUnitsAction:(id)sender {
     int sInt = [[netMinGraphScaleValue stringValue] intValue];
     if (sInt == INT_MAX || sInt == INT_MIN) {
-        NSBeginAlertSheet(@"Error", @"OK", nil, nil, window, nil, nil, nil, nil, @"The minimum network scale must be a number.");
+        [self showErrorSheetWithMessage:@"The minimum network scale must be a number."];
         [netMinGraphScaleValue setStringValue:@"0"];
         return;
     }
     if (sInt == 0) {
         if (![[netMinGraphScaleValue stringValue] isEqualToString:@"0"]) {
-            NSBeginAlertSheet(@"Error", @"OK", nil, nil, window, nil, nil, nil, nil, @"The minimum network scale must be a number.");            
+            [self showErrorSheetWithMessage:@"The minimum network scale must be a number."];
             [netMinGraphScaleValue setStringValue:@"0"];
             return;
         }
@@ -1061,13 +965,13 @@
     NSString *s = [sender stringValue];
     int sInt = [s intValue];
     if (sInt == INT_MAX || sInt == INT_MIN) {
-        NSBeginAlertSheet(@"Error", @"OK", nil, nil, window, nil, nil, nil, nil, @"The minimum network scale must be a number.");
+        [self showErrorSheetWithMessage:@"The minimum network scale must be a number."];
         [netMinGraphScaleValue setStringValue:@"0"];
         return;
     }
     if (sInt == 0) {
         if (![s isEqualToString:@"0"]) {
-            NSBeginAlertSheet(@"Error", @"OK", nil, nil, window, nil, nil, nil, nil, @"The minimum network scale must be a number.");            
+            [self showErrorSheetWithMessage:@"The minimum network scale must be a number."];
             [netMinGraphScaleValue setStringValue:@"0"];
             return;
         }

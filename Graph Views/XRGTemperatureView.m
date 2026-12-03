@@ -302,29 +302,13 @@
             float min = 0;
             float max = [[XRGTemperatureMiner shared] maxSpeedForFan:sensor];
 
-            CGContextFillRect(
-                gc.CGContext,
-                CGRectMake(
-                    barRect.origin.x,
-                    barRect.origin.y,
-                    MIN(MAX(1, ((locationValue - min) / (max - min)) * barRect.size.width), barRect.size.width),
-                    (i == 0) ? barRect.size.height : floor(barRect.size.height - 1)
-                )
-            );
+            [self fillBarRect:NSMakeRect(barRect.origin.x, barRect.origin.y, MIN(MAX(1, ((locationValue - min) / (max - min)) * barRect.size.width), barRect.size.width), (i == 0) ? barRect.size.height : floor(barRect.size.height - 1)) color:[appSettings graphFG1Color] horizontal:YES];
         }
         else {
             float min = temperatureMin;
             float max = temperatureMax;
 
-            CGContextFillRect(
-                gc.CGContext,
-                CGRectMake(
-                    barRect.origin.x,
-                    barRect.origin.y,
-                    MIN(MAX(1, ((locationValue - min) / (max - min)) * barRect.size.width), barRect.size.width),
-                    (i == 0) ? barRect.size.height : floor(barRect.size.height - 1)
-                )
-            );
+            [self fillBarRect:NSMakeRect(barRect.origin.x, barRect.origin.y, MIN(MAX(1, ((locationValue - min) / (max - min)) * barRect.size.width), barRect.size.width), (i == 0) ? barRect.size.height : floor(barRect.size.height - 1)) color:[appSettings graphFG1Color] horizontal:YES];
         }
 
         [[appSettings borderColor] set];
