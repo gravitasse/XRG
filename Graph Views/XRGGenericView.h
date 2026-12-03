@@ -61,7 +61,18 @@
 
 - (void)fillRect:(NSRect)rect withColor:(NSColor *)color;
 
+/// Fills a bar (a meter or a per-core CPU bar), with the modern gradient style when it is enabled.
+- (void)fillBarRect:(NSRect)rect color:(NSColor *)color horizontal:(BOOL)horizontal;
+
+/// Lightens (positive amount) or darkens (negative amount) a color, keeping its alpha.
++ (NSColor *)color:(NSColor *)color shiftedBy:(CGFloat)amount;
+
 - (void)drawLeftText:(NSString *)leftText centerText:(NSString *)centerText rightText:(NSString *)rightText inRect:(CGRect)rect;
+
+/// Every graph's context menu goes through this before it is shown: items without a target are
+/// pointed at this view (so they work even when XRG's window isn't key), and the app-wide items
+/// (Theme, Modern Graph Style, Menu Bar Meter, Preferences, Quit, ...) are appended.
+- (NSMenu *)finishContextMenu:(NSMenu *)menu;
 
 - (BOOL)shouldDrawMiniGraph;
 - (NSRect)paddedTextRect;

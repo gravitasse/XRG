@@ -91,6 +91,8 @@ typedef NS_ENUM(NSInteger, XRGTemperatureUnits) {
 @property BOOL			checkForUpdates;
 @property NSInteger		netGraphMode;
 @property NSInteger		diskGraphMode;
+/// "All", or the BSD name of one whole disk ("disk0") whose activity the disk graph shows.
+@property NSString		*diskDevice;
 @property BOOL			dropShadow;
 @property BOOL			showTotalBandwidthSinceBoot;
 @property BOOL			showTotalBandwidthSinceLoad;
@@ -107,7 +109,16 @@ typedef NS_ENUM(NSInteger, XRGTemperatureUnits) {
 @property NSString		*tempFG2Location;
 @property NSString		*tempFG3Location;
 @property BOOL          isDockIconHidden;
+@property BOOL          modernGraphs;
+@property BOOL          showMenuBarMeter;
 
-- (void) readXTFDictionary:(NSDictionary *)xtfD;
+/// Applies a theme dictionary (the .xtf format) and saves it to the preferences.
+/// Returns NO, and changes nothing, if the dictionary is not a valid theme.
+- (BOOL) readXTFDictionary:(NSDictionary *)xtfD;
+/// The current colors and transparencies, in the same format as an .xtf theme file.
+- (NSDictionary *) xtfDictionary;
+
+/// Returns YES if the dictionary contains every color an .xtf theme needs.
++ (BOOL) isValidXTFDictionary:(NSDictionary *)xtfD;
 
 @end

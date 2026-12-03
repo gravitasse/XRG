@@ -27,6 +27,7 @@
 #import <Cocoa/Cocoa.h>
 #import <IOKit/IOKitLib.h>
 #import <IOKit/storage/IOBlockStorageDriver.h>
+#import <IOKit/IOBSD.h>
 #import "definitions.h"
 #import "XRGGenericView.h"
 
@@ -68,6 +69,11 @@
 - (void)graphUpdate:(NSTimer *)aTimer;
 - (void)min5Update:(NSTimer *)aTimer;
 - (void)updateVolumeInfo;
+
+/// BSD names of the whole disks XRG can graph ("disk0", "disk4"…), sorted by number.
++ (NSArray<NSString *> *)diskDeviceNames;
+/// Call after the "Device to monitor" setting changes: restarts the counters so the graph doesn't spike.
+- (void)diskDeviceChanged;
 
 - (NSString *)readBytesString;
 - (NSString *)writeBytesString;

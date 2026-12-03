@@ -11,6 +11,7 @@
 		271FA60F15AC79A100E16233 /* Online Help in Resources */ = {isa = PBXBuildFile; fileRef = 271FA60E15AC79A100E16233 /* Online Help */; };
 		273ECE6A15740DE700E65D82 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 273ECE6915740DE700E65D82 /* Cocoa.framework */; };
 		273ECEFA15740EAF00E65D82 /* XRGAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 273ECE8D15740EAF00E65D82 /* XRGAppDelegate.m */; };
+		0F29442AB3B6DFEDFB69ADB4 /* XRGUpdateChecker.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D6C1B98AD8D15D13DC8357F /* XRGUpdateChecker.m */; };
 		273ECEFB15740EAF00E65D82 /* XRGPrefController.m in Sources */ = {isa = PBXBuildFile; fileRef = 273ECE8F15740EAF00E65D82 /* XRGPrefController.m */; };
 		273ECEFD15740EAF00E65D82 /* XRGGraphWindow.m in Sources */ = {isa = PBXBuildFile; fileRef = 273ECE9315740EAF00E65D82 /* XRGGraphWindow.m */; };
 		273ECEFF15740EAF00E65D82 /* XRGCPUMiner.m in Sources */ = {isa = PBXBuildFile; fileRef = 273ECE9815740EAF00E65D82 /* XRGCPUMiner.m */; };
@@ -65,6 +66,9 @@
 		937851AA157CA243001D2A15 /* SMCInterface.m in Sources */ = {isa = PBXBuildFile; fileRef = 937851A8157CA243001D2A15 /* SMCInterface.m */; };
 		937851AD157CA5D0001D2A15 /* SMCSensors.m in Sources */ = {isa = PBXBuildFile; fileRef = 937851AC157CA5D0001D2A15 /* SMCSensors.m */; };
 		93C915F32550346600220EC5 /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 93C915F22550346600220EC5 /* Accelerate.framework */; };
+		5B9BADDFAD926B896D09D4E9 /* XRGCompat.m in Sources */ = {isa = PBXBuildFile; fileRef = 809AD3F7149A462101015DE2 /* XRGCompat.m */; };
+		D9FC97CF2D946DC7D4EF8626 /* XRGThemes.m in Sources */ = {isa = PBXBuildFile; fileRef = 2D3B375241E433F34311C630 /* XRGThemes.m */; };
+		802223327FAD6C0EA7DE1DCA /* XRGStatusItemController.m in Sources */ = {isa = PBXBuildFile; fileRef = FBEAD0B9AB6C5B2FBE2B5C1C /* XRGStatusItemController.m */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -79,6 +83,8 @@
 		273ECE6E15740DE700E65D82 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		273ECE8C15740EAF00E65D82 /* XRGAppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGAppDelegate.h; sourceTree = "<group>"; };
 		273ECE8D15740EAF00E65D82 /* XRGAppDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGAppDelegate.m; sourceTree = "<group>"; };
+		026551E0DFDC18FE1705E17F /* XRGUpdateChecker.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGUpdateChecker.h; sourceTree = "<group>"; };
+		5D6C1B98AD8D15D13DC8357F /* XRGUpdateChecker.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGUpdateChecker.m; sourceTree = "<group>"; };
 		273ECE8E15740EAF00E65D82 /* XRGPrefController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGPrefController.h; sourceTree = "<group>"; };
 		273ECE8F15740EAF00E65D82 /* XRGPrefController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGPrefController.m; sourceTree = "<group>"; };
 		273ECE9215740EAF00E65D82 /* XRGGraphWindow.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGGraphWindow.h; sourceTree = "<group>"; };
@@ -178,6 +184,12 @@
 		937851AB157CA5D0001D2A15 /* SMCSensors.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = SMCSensors.h; sourceTree = "<group>"; };
 		937851AC157CA5D0001D2A15 /* SMCSensors.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = SMCSensors.m; sourceTree = "<group>"; };
 		93C915F22550346600220EC5 /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
+		FC2A907A6C0E465179D4F627 /* XRGCompat.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGCompat.h; sourceTree = "<group>"; };
+		809AD3F7149A462101015DE2 /* XRGCompat.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGCompat.m; sourceTree = "<group>"; };
+		0293C321F8FF7995378BF38E /* XRGThemes.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGThemes.h; sourceTree = "<group>"; };
+		2D3B375241E433F34311C630 /* XRGThemes.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGThemes.m; sourceTree = "<group>"; };
+		217B840CFEB266E8C703ABF3 /* XRGStatusItemController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGStatusItemController.h; sourceTree = "<group>"; };
+		FBEAD0B9AB6C5B2FBE2B5C1C /* XRGStatusItemController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGStatusItemController.m; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -255,6 +267,10 @@
 			children = (
 				273ECE8C15740EAF00E65D82 /* XRGAppDelegate.h */,
 				273ECE8D15740EAF00E65D82 /* XRGAppDelegate.m */,
+				026551E0DFDC18FE1705E17F /* XRGUpdateChecker.h */,
+				5D6C1B98AD8D15D13DC8357F /* XRGUpdateChecker.m */,
+				217B840CFEB266E8C703ABF3 /* XRGStatusItemController.h */,
+				FBEAD0B9AB6C5B2FBE2B5C1C /* XRGStatusItemController.m */,
 				273ECE8E15740EAF00E65D82 /* XRGPrefController.h */,
 				273ECE8F15740EAF00E65D82 /* XRGPrefController.m */,
 				273ECE9215740EAF00E65D82 /* XRGGraphWindow.h */,
@@ -371,6 +387,10 @@
 				273ECEF915740EAF00E65D82 /* XRGURL.m */,
 				27186E2A1D88EA7A003DF559 /* XRGCommon.h */,
 				27186E2B1D88EA7A003DF559 /* XRGCommon.m */,
+				0293C321F8FF7995378BF38E /* XRGThemes.h */,
+				2D3B375241E433F34311C630 /* XRGThemes.m */,
+				FC2A907A6C0E465179D4F627 /* XRGCompat.h */,
+				809AD3F7149A462101015DE2 /* XRGCompat.m */,
 				27C3A8A32551B4A40004F2EC /* XRGStatsManager.h */,
 				27C3A8A42551B4A40004F2EC /* XRGStatsManager.m */,
 				27DA9FA02566232500DACB07 /* XRGFlippedView.h */,
@@ -490,6 +510,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				273ECEFA15740EAF00E65D82 /* XRGAppDelegate.m in Sources */,
+				0F29442AB3B6DFEDFB69ADB4 /* XRGUpdateChecker.m in Sources */,
 				273ECEFB15740EAF00E65D82 /* XRGPrefController.m in Sources */,
 				27AB7CFE2558F031002F6773 /* XRGSensorViewController.m in Sources */,
 				273ECEFD15740EAF00E65D82 /* XRGGraphWindow.m in Sources */,
@@ -500,6 +521,9 @@
 				273ECF0215740EAF00E65D82 /* XRGTemperatureMiner.m in Sources */,
 				273ECF0315740EAF00E65D82 /* XRGBackgroundView.m in Sources */,
 				27186E2C1D88EA7A003DF559 /* XRGCommon.m in Sources */,
+				802223327FAD6C0EA7DE1DCA /* XRGStatusItemController.m in Sources */,
+				D9FC97CF2D946DC7D4EF8626 /* XRGThemes.m in Sources */,
+				5B9BADDFAD926B896D09D4E9 /* XRGCompat.m in Sources */,
 				27DA9FA22566232500DACB07 /* XRGFlippedView.m in Sources */,
 				273ECF0415740EAF00E65D82 /* XRGBatteryView.m in Sources */,
 				273ECF0515740EAF00E65D82 /* XRGCPUView.m in Sources */,
@@ -588,6 +612,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "$(ARCHS_STANDARD)";
 				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
 				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
@@ -623,6 +648,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 10.9;
+				ONLY_ACTIVE_ARCH = NO;
 				SDKROOT = macosx;
 			};
 			name = Release;
@@ -642,7 +668,7 @@
 				GCC_VERSION = "";
 				INFOPLIST_FILE = "XRG-Info.plist";
 				MACOSX_DEPLOYMENT_TARGET = 10.13;
-				MARKETING_VERSION = 3.2.1;
+				MARKETING_VERSION = 3.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.piatekjimenez.${PRODUCT_NAME:rfc1034identifier}";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				WRAPPER_EXTENSION = app;
@@ -664,7 +690,7 @@
 				GCC_VERSION = "";
 				INFOPLIST_FILE = "XRG-Info.plist";
 				MACOSX_DEPLOYMENT_TARGET = 10.13;
-				MARKETING_VERSION = 3.2.1;
+				MARKETING_VERSION = 3.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.piatekjimenez.${PRODUCT_NAME:rfc1034identifier}";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				WRAPPER_EXTENSION = app;

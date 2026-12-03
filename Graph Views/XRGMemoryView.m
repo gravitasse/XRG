@@ -141,18 +141,15 @@
 	tmpRect.origin.x   += 2;
 	tmpRect.size.width  = 8;
 	tmpRect.size.height = (max == 0) ? 0 : (CGFloat)[memoryMiner wiredBytes] / max * graphSize.height;
-	[[appSettings graphFG1Color] set];
-	NSRectFill(tmpRect);
+	[self fillBarRect:tmpRect color:[appSettings graphFG1Color] horizontal:NO];
 	
 	tmpRect.origin.y   += tmpRect.size.height;
 	tmpRect.size.height = (max == 0) ? 0 : (CGFloat)[memoryMiner activeBytes] / max * graphSize.height;
-	[[appSettings graphFG2Color] set];
-	NSRectFill(tmpRect);
+	[self fillBarRect:tmpRect color:[appSettings graphFG2Color] horizontal:NO];
 	
 	tmpRect.origin.y   += tmpRect.size.height;
 	tmpRect.size.height = (max == 0) ? 0 : (CGFloat)[memoryMiner inactiveBytes] / max * graphSize.height;
-	[[appSettings graphFG3Color] set];
-	NSRectFill(tmpRect);
+	[self fillBarRect:tmpRect color:[appSettings graphFG3Color] horizontal:NO];
 	
 	// Draw the swap info.
 	[[appSettings borderColor] set];
@@ -165,8 +162,7 @@
 	tmpRect.origin.x += 1;
 	tmpRect.size.width = 8;
 	tmpRect.size.height = ([memoryMiner totalSwap] == 0) ? 0 : (double)[memoryMiner usedSwap] / (double)[memoryMiner totalSwap] * graphSize.height;
-	[[appSettings graphFG1Color] set];
-	NSRectFill(tmpRect);
+	[self fillBarRect:tmpRect color:[appSettings graphFG1Color] horizontal:NO];
 
     // draw the text
     tmpRect.origin.y    = graphSize.height - textRectHeight;
@@ -223,25 +219,21 @@
 	
 	NSRect wiredRect = topBarRect;
 	wiredRect.size.width = (totalScale == 0) ? 0 : (CGFloat)[memoryMiner wiredBytes] / totalScale * topBarRect.size.width;
-	[[appSettings graphFG1Color] set];
-	NSRectFill(wiredRect);
+	[self fillBarRect:wiredRect color:[appSettings graphFG1Color] horizontal:YES];
 	
 	NSRect activeRect = topBarRect;
 	activeRect.origin.x = wiredRect.origin.x + wiredRect.size.width;
 	activeRect.size.width = (totalScale == 0) ? 0 : (CGFloat)[memoryMiner activeBytes] / totalScale * topBarRect.size.width;
-	[[appSettings graphFG2Color] set];
-	NSRectFill(activeRect);
+	[self fillBarRect:activeRect color:[appSettings graphFG2Color] horizontal:YES];
 	
 	NSRect inactiveRect = topBarRect;
 	inactiveRect.origin.x = activeRect.origin.x + activeRect.size.width;
 	inactiveRect.size.width = (totalScale == 0) ? 0 : (CGFloat)[memoryMiner inactiveBytes] / totalScale * topBarRect.size.width;
-	[[appSettings graphFG3Color] set];
-	NSRectFill(inactiveRect);
+	[self fillBarRect:inactiveRect color:[appSettings graphFG3Color] horizontal:YES];
 	
 	// Draw the swap info.
 	bottomBarRect.size.width *= (totalScale == 0) ? 0 : ((CGFloat)[memoryMiner usedSwap] / 1024.) / totalScale;
-	[[appSettings graphFG1Color] set];
-	NSRectFill(bottomBarRect);
+	[self fillBarRect:bottomBarRect color:[appSettings graphFG1Color] horizontal:YES];
 	
 	// draw the text
 	NSString *leftString = @"Mem";
@@ -294,7 +286,7 @@
     tMI = [[NSMenuItem alloc] initWithTitle:@"Open XRG Memory Preferences..." action:@selector(openMemoryPreferences:) keyEquivalent:@""];
     [myMenu addItem:tMI];
      
-    return myMenu;
+    return [self finishContextMenu:myMenu];
 }
 
 - (void)clearData:(NSEvent *)theEvent {

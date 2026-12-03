@@ -25,23 +25,46 @@
 //
 
 #import "XRGAppDelegate.h"
+#import "XRGUpdateChecker.h"
+#import "XRGCompat.h"
 #import "XRGGraphWindow.h"
+
+@interface XRGAppDelegate ()
+@property (strong) NSArray *preferencesNibObjects;
+@end
 
 @implementation XRGAppDelegate
 
+- (void)loadPreferencesNibIfNeeded {
+    if (self.prefController) return;
+
+    NSArray *topLevelObjects = nil;
+    if ([[NSBundle mainBundle] loadNibNamed:@"Preferences" owner:self topLevelObjects:&topLevelObjects]) {
+        self.preferencesNibObjects = topLevelObjects;
+    }
+    else {
+        NSLog(@"[XRGAppDelegate] Failed to load the Preferences nib.");
+    }
+}
+
 - (IBAction) showPrefs:(id)sender {
-    if(!self.prefController) [NSBundle loadNibNamed:@"Preferences.nib" owner:self];
+    [self loadPreferencesNibIfNeeded];
 	
-	// Refresh the temperature settings to pick up any new sensors.
-    [self.prefController setUpTemperaturePanel];
+    // Settings also change outside Preferences (graph menus, the meter menu, themes, new sensors and
+    // disks), so load every pane from the current settings each time the window is shown.
+    [self.prefController setUpAllPanels];
+    // XRG is usually not the active app when its window is clicked, so bring Preferences forward.
+    [NSApp activateIgnoringOtherApps:YES];
     [[self.prefController window] makeKeyAndOrderFront:sender];
 }
 
 - (void) showPrefsWithPanel:(NSString *)panelName {
-    if (!self.prefController) [NSBundle loadNibNamed:@"Preferences.nib" owner:self];
+    [self loadPreferencesNibIfNeeded];
 
-	// Refresh the temperature settings to pick up any new sensors.
-    [self.prefController setUpTemperaturePanel];
+    // Load every pane from the current settings (see showPrefs:).
+    [self.prefController setUpAllPanels];
+    // XRG is usually not the active app when its window is clicked, so bring Preferences forward.
+    [NSApp activateIgnoringOtherApps:YES];
     [[self.prefController window] makeKeyAndOrderFront:self];
     
     if ([panelName isEqualTo:@"CPU"])              [self.prefController CPU:self];
@@ -97,9 +120,20 @@
 		[self.xrgGraphWindow.backgroundView setClickedMinimized:YES];
 	}
 
+    if (self.xrgGraphWindow.appSettings.showMenuBarMeter) {
+        [self.xrgGraphWindow setShowMenuBarMeter:YES];
+    }
+
     if ([[NSUserDefaults standardUserDefaults] boolForKey:XRG_showSensorWindow]) {
         [self openSensorWindow:self];
     }
+
+    [self addCheckForUpdatesToAppMenu];
+
+    // The automatic update check waits until XRG has settled in after launch.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [self.xrgGraphWindow checkServerForUpdates];
+    });
 
     // This is an ugly hack, but we were running into an issue where the menubar wouldn't be selectable at launch until switching to another app and back to XRG (issue exists as of macOS 10.15).  This will perform that programmatically, and switches to the Dock so the user doesn't notice any UI changes.
     [[[NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.dock"] firstObject] activateWithOptions:0];
@@ -108,39 +142,46 @@
     });
 }
 
+- (IBAction)checkForUpdates:(id)sender {
+    [[XRGUpdateChecker sharedChecker] checkNow];
+}
+
+// Adds "Check for Updates..." under "About XRG" in the app menu.
+- (void)addCheckForUpdatesToAppMenu {
+    NSMenu *appMenu = NSApp.mainMenu.itemArray.firstObject.submenu;
+    if (!appMenu || [appMenu indexOfItemWithTarget:self andAction:@selector(checkForUpdates:)] >= 0) return;
+
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Check for Updates…" action:@selector(checkForUpdates:) keyEquivalent:@""];
+    item.target = self;
+    NSInteger aboutIndex = -1;
+    for (NSInteger i = 0; i < appMenu.numberOfItems; i++) {
+        if ([[appMenu itemAtIndex:i].title hasPrefix:@"About"]) { aboutIndex = i; break; }
+    }
+    [appMenu insertItem:item atIndex:aboutIndex + 1];
+}
+
 // Cleanup when the application is quit by the user.
 - (void)applicationWillTerminate:(NSNotification *)aNotification {
+    // Quitting doesn't close windows, so save what was changed in an open Preferences window.
+    if (self.prefController.window.isVisible) [self.prefController save:self];
     [self.xrgGraphWindow cleanupBeforeExiting];
 }
 
 - (BOOL)application:(NSApplication *)theApplication openFile:(NSString *)filename {
     if ([filename length] == 0) return NO;
-    
-	NSData *themeData = [NSData dataWithContentsOfFile:filename];
-	
-	if ([themeData length] == 0) {
-		NSRunInformationalAlertPanel(@"Error", @"The theme file dragged is not a valid theme file.", @"OK", nil, nil);
-	}
-	
-	NSString *error = nil;
-	NSPropertyListFormat format;
-	NSDictionary *themeDictionary = [NSPropertyListSerialization propertyListFromData:themeData
-																	 mutabilityOption:NSPropertyListImmutable
-																			   format:&format
-																	 errorDescription:&error];
-	
-	if (!themeDictionary) {
-		NSRunInformationalAlertPanel(@"Error", @"The theme file dragged is not a valid theme file.", @"OK", nil, nil);
-		NSLog(@"%@", error);
-	}
-	else {
-		[self.xrgGraphWindow.appSettings readXTFDictionary:themeDictionary];
-		[self.xrgGraphWindow display];
-	}
 
-	[self.prefController setUpColorPanel];
+    NSDictionary *themeDictionary = [XRGCompat dictionaryFromPropertyListData:[NSData dataWithContentsOfFile:filename]];
+    if (!themeDictionary) {
+        [XRGCompat showAlertWithTitle:@"Error" message:@"The theme file opened is not a valid theme file."];
+        return NO;
+    }
 
-	return YES;
+    if (![self.xrgGraphWindow.appSettings readXTFDictionary:themeDictionary]) return NO;
+
+    [self.xrgGraphWindow themeDidChange];
+    [self.prefController setUpColorPanel];
+
+    return YES;
 }
 
 - (XRGSettings *)appSettings {

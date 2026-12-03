@@ -34,6 +34,9 @@
 	NSToolbar *toolbar;
     NSMutableDictionary *toolbarItems;
     NSView *currentView;
+    NSView *paneContainer;                  // the window's content view; holds the current pane, centered
+    NSButton *showUnknownSensorsCheckbox;   // found in TemperaturePrefView (it has no outlet)
+    NSPopUpButton *diskDevicePopUp;         // found in DiskPrefView (it has no outlet)
     IBOutlet NSView *GeneralPrefView;
     IBOutlet NSView *ColorPrefView;
     IBOutlet NSView *CPUPrefView;
@@ -133,14 +136,14 @@
 }
 
 @property (weak) XRGGraphWindow *xrgGraphWindow;
+/// Light / Dark / Match System, added to the Appearance panel in code.
+@property (nonatomic) NSPopUpButton *appearanceModePopUp;
 @property NSArray<XRGSensorData *> *temperatureSensors;
 
 - (IBAction)save:(id)sender;
 - (IBAction)revert:(id)sender;
 - (IBAction)loadTheme:(id)sender;
-- (void)loadTheme2:(NSOpenPanel *)sheet returnCode:(int)returnCode contextInfo:(void  *)contextInfo;
 - (IBAction)saveTheme:(id)sender;
-- (void)saveTheme2:(NSSavePanel *)sheet returnCode:(int)returnCode contextInfo:(void  *)contextInfo;
 
 - (NSWindow *)window;
 - (void)setUpGeneralPanel;
@@ -152,6 +155,8 @@
 - (void)setUpDiskPanel;
 - (void)setUpWeatherPanel;
 - (void)setUpStockPanel;
+/// Loads every pane's controls from the current settings.
+- (void)setUpAllPanels;
 
 - (void)setUpWell:(NSColorWell *)well withTransparency:(NSSlider *)tSlider;
 - (void)setUpModuleSelection;

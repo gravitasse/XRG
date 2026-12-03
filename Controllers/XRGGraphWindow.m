@@ -25,6 +25,10 @@
 //
 
 #import "XRGGraphWindow.h"
+#import "XRGUpdateChecker.h"
+#import "XRGCompat.h"
+#import "XRGThemes.h"
+#import "XRGStatusItemController.h"
 #import "definitions.h"
 #import <stdio.h>
 #import <IOKit/IOMessage.h>
@@ -45,6 +49,12 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     [defaults registerDefaults:[self getDefaultPrefs]];
 }
 
+- (void)awakeFromNib {
+    [super awakeFromNib];
+    // The nib sets hasShadow after init, over the saved setting, so apply it again.
+    [self setHasShadow:self.appSettings.dropShadow];
+}
+
 - (instancetype)initWithContentRect:(NSRect)contentRect styleMask:(NSWindowStyleMask)aStyle backing:(NSBackingStoreType)bufferingType defer:(BOOL)flag {
 	if (self = [super initWithContentRect:contentRect styleMask:aStyle backing:bufferingType defer:flag]) {
 		// Initialize the settings class
@@ -58,7 +68,6 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 		
 		// Initialize other status variables.
 		systemJustWokeUp = NO;
-		self.xrgCheckURL = nil;
 		
 		// Get the User Defaults object
 		NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];    
@@ -71,7 +80,10 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 		IONotificationPortRef thePortRef;
 		io_object_t notifier;
         
+        // XRG moves and resizes itself (see sendEvent:), so the system's own window dragging and
+        // edge resizing are turned off and can't fight with it.
         [self setMovable:NO];
+        self.styleMask &= ~NSWindowStyleMaskResizable;
 
 		powerConnection = IORegisterForSystemPower(NULL, &thePortRef, sleepNotification, &notifier );
 
@@ -80,9 +92,6 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 		rls = IONotificationPortGetRunLoopSource(thePortRef);
 		CFRunLoopAddSource(CFRunLoopGetCurrent(), rls, kCFRunLoopDefaultMode);
 		
-		if ([self.appSettings checkForUpdates]) {
-			[self checkServerForUpdates];
-		}
 	}
 	
 	return self;
@@ -105,27 +114,16 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     appDefs[XRG_borderTransparency]     = @"0.4";
     appDefs[XRG_textTransparency]       = @"1.0";
     
-    NSColor *c = [NSColor colorWithDeviceRed: 0.0 green: 0.0 blue: 0.0 alpha: 0.9];
-    appDefs[XRG_backgroundColor] = [NSArchiver archivedDataWithRootObject:[c copy]];
+    // New installs start with the default built-in theme.  (The transparencies set above are
+    // overridden by the theme's own values.)
+    NSDictionary *defaultTheme = [XRGThemes xtfDictionaryForThemeNamed:XRGDefaultThemeName];
+    if (defaultTheme) [appDefs addEntriesFromDictionary:defaultTheme];
+    appDefs[XRG_themeName] = XRGDefaultThemeName;
+    appDefs[XRG_modernGraphs] = @YES;
+    appDefs[XRG_showMenuBarMeter] = @NO;
+    appDefs[XRG_appearanceMode] = @(XRGAppearanceModeSystem);
     
-    c = [NSColor colorWithDeviceRed: 0.0 green: 0.0 blue: 0.0 alpha: 0.9];
-    appDefs[XRG_graphBGColor] = [NSArchiver archivedDataWithRootObject:[c copy]];
-    
-    c = [NSColor colorWithDeviceRed: 0.165 green: 0.224 blue: 0.773 alpha: 1.0];
-    appDefs[XRG_graphFG1Color] = [NSArchiver archivedDataWithRootObject:[c copy]];
-    
-    c = [NSColor colorWithDeviceRed: 0.922 green: 0.667 blue: 0.337 alpha: 1.0];
-    appDefs[XRG_graphFG2Color] = [NSArchiver archivedDataWithRootObject:[c copy]];
-    
-    c = [NSColor colorWithDeviceRed: 0.690 green: 0.102 blue: 0.102 alpha: 1.0];
-    appDefs[XRG_graphFG3Color] = [NSArchiver archivedDataWithRootObject:[c copy]];
-    
-    c = [NSColor colorWithDeviceRed: 0.0 green: 0.0 blue: 0.0 alpha: 0.4];
-    appDefs[XRG_borderColor] = [NSArchiver archivedDataWithRootObject:[c copy]];
-        
-    appDefs[XRG_textColor] = [NSArchiver archivedDataWithRootObject: [NSColor whiteColor]];
-    
-    appDefs[XRG_graphFont] = [NSArchiver archivedDataWithRootObject:[NSFont systemFontOfSize:10.0]];
+    appDefs[XRG_graphFont] = [XRGCompat archivedDataWithObject:[NSFont systemFontOfSize:10.0]];
                 
     appDefs[XRG_windowWidth] = @"140";
     appDefs[XRG_windowHeight] = @"700";
@@ -186,6 +184,7 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     appDefs[XRG_networkInterface] = @"All";
 
     appDefs[XRG_diskGraphMode] = @"0";
+    appDefs[XRG_diskDevice] = @"All";
 
     appDefs[XRG_ICAO] = @"KMOP";
     appDefs[XRG_secondaryWeatherGraph] = @"1";
@@ -215,15 +214,31 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     [self.appSettings setShowSummary:             [defs[XRG_showSummary] boolValue]];
     [self.appSettings setMinimizeUpDown:          [defs[XRG_minimizeUpDown] intValue]];
     [self.appSettings setIsDockIconHidden:        [defs[XRG_isDockIconHidden] boolValue]];
+    [self.appSettings setModernGraphs:            [defs[XRG_modernGraphs] boolValue]];
+    [self.appSettings setShowMenuBarMeter:        [defs[XRG_showMenuBarMeter] boolValue]];
 
-    [self.appSettings setBackgroundColor:        [NSUnarchiver unarchiveObjectWithData: defs[XRG_backgroundColor]]];
-    [self.appSettings setGraphBGColor:           [NSUnarchiver unarchiveObjectWithData: defs[XRG_graphBGColor]]];
-    [self.appSettings setGraphFG1Color:          [NSUnarchiver unarchiveObjectWithData: defs[XRG_graphFG1Color]]];
-    [self.appSettings setGraphFG2Color:          [NSUnarchiver unarchiveObjectWithData: defs[XRG_graphFG2Color]]];
-    [self.appSettings setGraphFG3Color:          [NSUnarchiver unarchiveObjectWithData: defs[XRG_graphFG3Color]]];
-    [self.appSettings setBorderColor:            [NSUnarchiver unarchiveObjectWithData: defs[XRG_borderColor]]];
-    [self.appSettings setTextColor:              [NSUnarchiver unarchiveObjectWithData: defs[XRG_textColor]]];
-    [self.appSettings setGraphFont:              [NSUnarchiver unarchiveObjectWithData: defs[XRG_graphFont]]];
+    // Record which theme is in use the first time this version runs.  Someone upgrading from a version
+    // without built-in themes already has saved colors of their own; a new install gets the default theme.
+    NSString *bundleID = [[NSBundle mainBundle] bundleIdentifier];
+    NSDictionary *persisted = bundleID ? [[NSUserDefaults standardUserDefaults] persistentDomainForName:bundleID] : nil;
+    if (persisted[XRG_themeName] == nil) {
+        NSString *initialTheme = (persisted[XRG_graphFG1Color] != nil) ? @"" : XRGDefaultThemeName;
+        [[NSUserDefaults standardUserDefaults] setObject:initialTheme forKey:XRG_themeName];
+    }
+
+    // Colors.  A preference that can't be read falls back to the default theme's color.
+    NSDictionary *fallbackTheme = [XRGThemes xtfDictionaryForThemeNamed:XRGDefaultThemeName];
+    NSColor *(^readColor)(NSString *) = ^NSColor *(NSString *key) {
+        return [XRGCompat colorFromData:defs[key]] ?: [XRGCompat colorFromData:fallbackTheme[key]] ?: [NSColor grayColor];
+    };
+    [self.appSettings setBackgroundColor:        readColor(XRG_backgroundColor)];
+    [self.appSettings setGraphBGColor:           readColor(XRG_graphBGColor)];
+    [self.appSettings setGraphFG1Color:          readColor(XRG_graphFG1Color)];
+    [self.appSettings setGraphFG2Color:          readColor(XRG_graphFG2Color)];
+    [self.appSettings setGraphFG3Color:          readColor(XRG_graphFG3Color)];
+    [self.appSettings setBorderColor:            readColor(XRG_borderColor)];
+    [self.appSettings setTextColor:              readColor(XRG_textColor)];
+    [self.appSettings setGraphFont:              [XRGCompat fontFromData:defs[XRG_graphFont]] ?: [NSFont systemFontOfSize:10.0]];
     [self.appSettings setBackgroundTransparency: [defs[XRG_backgroundTransparency] floatValue]];
     [self.appSettings setGraphBGTransparency:    [defs[XRG_graphBGTransparency] floatValue]];
     [self.appSettings setGraphFG1Transparency:   [defs[XRG_graphFG1Transparency] floatValue]];
@@ -266,6 +281,7 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     [self.appSettings setNetworkInterface:            defs[XRG_networkInterface]];
 
     [self.appSettings setDiskGraphMode:          [defs[XRG_diskGraphMode] intValue]];
+    [self.appSettings setDiskDevice:             [defs[XRG_diskDevice] length] ? defs[XRG_diskDevice] : @"All"];
 
     [self.appSettings setStockSymbols:           defs[XRG_stockSymbols]];
     [self.appSettings setStockGraphTimeFrame:    [defs[XRG_stockGraphTimeFrame] intValue]];
@@ -290,6 +306,13 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
         
     [self.moduleManager setGraphOrientationVertical: [defs[XRG_graphOrientationVertical] boolValue]];
     [self setMinSize:[self.moduleManager getMinSize]];
+
+    // Resize and separator cursors.
+    [self setAcceptsMouseMovedEvents:YES];
+    [self updateTrackingForCursor];
+
+    // Light/dark palettes, following macOS if asked to.
+    [self startFollowingAppearance];
 }
 
 void sleepNotification(void *refcon, io_service_t service, natural_t messageType, void *messageArgument) {
@@ -315,159 +338,13 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 }
 
 - (void)checkServerForUpdates {
-    self.xrgCheckURL = [[XRGURL alloc] init];
-    [self.xrgCheckURL setURLString:@"https://download.gauchosoft.com/xrg/latest_version.txt"];
-    [self.xrgCheckURL loadURLInBackground];
-}
-
-- (void)checkServerForUpdatesPostProcess {
-    if (self.xrgCheckURL == nil) return;
-    
-    if ([self.xrgCheckURL didErrorOccur]) {
-        self.xrgCheckURL = nil;
-    }
-    
-    if ([self.xrgCheckURL isDataReady]) {
-		NSString *myVersion = (NSString *)CFBundleGetValueForInfoDictionaryKey(CFBundleGetMainBundle(), CFSTR("CFBundleVersion"));
-		NSString *s = [[NSString alloc] initWithData:[self.xrgCheckURL getData] encoding:NSASCIIStringEncoding];
-        s = [s stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-		
-		if ([self isVersion:s laterThanVersion:myVersion]) {
-			NSString *mesg = [NSString stringWithFormat:@"XRG %@ is now available.  You are currently running XRG %@.  If you would like visit the XRG website to upgrade, click More Info.", s, myVersion];
-			
-            NSInteger buttonClicked = NSRunInformationalAlertPanel(@"Alert", @"%@", @"More Info", @"Disable Checking", @"Not Yet", mesg);
-            
-            switch(buttonClicked) {
-                case -1:		// Not Yet
-				{
-                    // don't do anything here
-                    break;
-				}
-                case 0:			// Disable Checking
-				{
-                    [self.appSettings setCheckForUpdates:NO];
-                    // save it to the user defaults
-                    NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
-                    [defs setObject: @"NO"  forKey:XRG_checkForUpdates];
-                    [defs synchronize];
-                    break;
-				}
-                case 1:			// More Info
-				{
-					[[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"https://www.gauchosoft.com/xrg/"]];
-                    break;
-				}
-			}
-        }
-        
-        self.xrgCheckURL = nil;
-    }
+    // Checks this fork's GitHub Releases (at most once a day, if enabled in Preferences).
+    [[XRGUpdateChecker sharedChecker] checkAutomaticallyIfDue];
 }
 
 - (bool)isVersion:(NSString *)latestVersion laterThanVersion:(NSString *)currentVersion {
-	if ([latestVersion isEqualToString:currentVersion]) {
-		return NO;
-	}
-	else {
-		//NSLog(@"Current Version: %@   Latest Version: %@", currentVersion, latestVersion);
-		NSArray *latestComponents = [latestVersion componentsSeparatedByString:@"."];
-		NSArray *currentComponents = [currentVersion componentsSeparatedByString:@"."];
-		
-		NSInteger numLatestComponents = [latestComponents count];
-		NSInteger numCurrentComponents = [currentComponents count];
-		NSInteger numIterationsToDo = 0;
-		
-		if (numLatestComponents > numCurrentComponents) numIterationsToDo = numCurrentComponents;
-		else numIterationsToDo = numLatestComponents;
-		
-		if (!numIterationsToDo) return NO;
-		
-		NSInteger i;
-		for (i = 0; i < numIterationsToDo; i++) {
-			NSUInteger latestBLocation = [latestComponents[i] rangeOfString:@"b"].location;
-			NSUInteger currentBLocation = [currentComponents[i] rangeOfString:@"b"].location;
-
-			int latestNumber = 0;
-			int currentNumber = 0;
-			int latestBetaNumber = 999999;
-			int currentBetaNumber = 999999;
-			
-			if (latestBLocation != NSNotFound) {
-				NSArray *tmpArray = [latestComponents[i] componentsSeparatedByString:@"b"];
-				
-				if ([tmpArray count] >= 2) {
-					latestNumber = [tmpArray[0] intValue];
-					latestBetaNumber = [tmpArray[1] intValue];
-				}
-				else if ([tmpArray count] == 1) {
-					latestNumber = [tmpArray[0] intValue];
-				}
-				else {
-					latestNumber = 0;
-				}
-			}
-			else {
-				latestNumber = [latestComponents[i] intValue];
-			}
-			
-			if (currentBLocation != NSNotFound) {
-				NSArray *tmpArray = [currentComponents[i] componentsSeparatedByString:@"b"];
-				
-				if ([tmpArray count] >= 2) {
-					currentNumber = [tmpArray[0] intValue];
-					currentBetaNumber = [tmpArray[1] intValue];
-				}
-				else if ([tmpArray count] == 1) {
-					currentNumber = [tmpArray[0] intValue];
-				}
-				else {
-					currentNumber = 0;
-				}
-			}
-			else {
-				currentNumber = [currentComponents[i] intValue];
-			}
-			
-			// Error checking
-			if (latestNumber == INT_MAX | latestNumber == INT_MIN) latestNumber = 0;
-			if (currentNumber == INT_MAX | currentNumber == INT_MIN) currentNumber = 0;
-			if (latestBetaNumber == INT_MAX | latestBetaNumber == INT_MIN) latestBetaNumber = 0;
-			if (currentBetaNumber == INT_MAX | currentBetaNumber == INT_MIN) currentBetaNumber = 0;
-			
-			// Finally do the comparison for this revision.
-			if (latestNumber > currentNumber) {
-				//NSLog(@"New Version Available %d > %d (%d, %d | %d, %d)", latestNumber, currentNumber, latestNumber, latestBetaNumber, currentNumber, currentBetaNumber);
-				return YES;
-			}
-			else if (currentNumber > latestNumber) {
-				//NSLog(@"Current %d < %d (%d, %d | %d, %d)", latestNumber, currentNumber, latestNumber, latestBetaNumber, currentNumber, currentBetaNumber);
-				return NO;
-			}
-			else if (latestNumber == currentNumber && latestBetaNumber > currentBetaNumber) {
-				//NSLog(@"New Version Available %d > %d (%d, %d | %d, %d)", latestBetaNumber, currentBetaNumber, latestNumber, latestBetaNumber, currentNumber, currentBetaNumber);
-				return YES;
-			}
-			else if (latestNumber == currentNumber && latestBetaNumber < currentBetaNumber) {
-				//NSLog(@"Current %d < %d (%d, %d | %d, %d)", latestBetaNumber, currentBetaNumber, latestNumber, latestBetaNumber, currentNumber, currentBetaNumber);
-				return NO;
-			}
-			
-			// If we get here, then we need to move on to the next sub-version.
-			//NSLog(@"Passed (%d, %d | %d, %d)", latestNumber, latestBetaNumber, currentNumber, currentBetaNumber);
-		}
-		
-		if (numLatestComponents > numCurrentComponents) {
-			return YES;
-		}
-		else {
-			return NO;
-		}
-	}
+    return [XRGUpdateChecker compareVersion:latestVersion toVersion:currentVersion] == NSOrderedDescending;
 }
-///// End of Initialization Methods /////
-
-
-///// Timer Methods /////
 
 - (void)initTimers {
     if (!self.min30Timer) {
@@ -502,6 +379,7 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 
 - (void)min30Update:(NSTimer *)aTimer {
     [self.moduleManager min30Update];
+    [self checkServerForUpdates];     // no-op unless a day has passed since the last check
 }
 
 - (void)min5Update:(NSTimer *)aTimer {
@@ -510,7 +388,8 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 
 - (void)graphUpdate:(NSTimer *)aTimer {
     [self.moduleManager graphUpdate];
-    [self checkServerForUpdatesPostProcess];
+    // The minimized window's title bar can show live CPU and memory use.
+    if (self.minimized && self.appSettings.showSummary) [self.backgroundView updateSummary];
 }
 
 - (void)fastUpdate:(NSTimer *)aTimer {
@@ -533,75 +412,39 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 ///// Action Methods /////
 
 - (IBAction)setShowCPUGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"CPU" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"CPU" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowGPUGraph:(id)sender {
-	[self.backgroundView expandWindow];
-	[self.moduleManager setModule:@"GPU" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-	[self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"GPU" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowMemoryGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Memory" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"Memory" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowBatteryGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Battery" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"Battery" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowTemperatureGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Temperature" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"Temperature" displayed:([sender state] == NSOnState)];
 }
 
-- (IBAction)setShowNetGraph:(id)sender {    
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Network" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-   [self.moduleManager windowChangedToSize:[self frame].size];
+- (IBAction)setShowNetGraph:(id)sender {
+    [self setModuleNamed:@"Network" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowDiskGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Disk" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"Disk" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowWeatherGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Weather" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"Weather" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowStockGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Stock" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"Stock" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setWindowTitle:(id)sender {
@@ -617,18 +460,27 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 }
 
 - (IBAction)setGraphOrientation:(id)sender {
+    [self setGraphOrientationVerticalTo:([sender indexOfSelectedItem] == 0)];	// 0 = vertical, 1 = horizontal
+}
+
+- (void)setGraphOrientationVerticalTo:(BOOL)vertical {
     bool wasMinimized = [self minimized];
     if (wasMinimized) {
         [self.backgroundView expandWindow];
     }
 
     bool graphCurrentlyVertical = [self.moduleManager graphOrientationVertical];
-	[self.moduleManager setGraphOrientationVertical:([sender indexOfSelectedItem] == 0)];	// 0 = vertical, 1 = horizontal
+	[self.moduleManager setGraphOrientationVertical:vertical];
     
-    if (graphCurrentlyVertical != [self.moduleManager graphOrientationVertical]) {        
+    if (graphCurrentlyVertical != [self.moduleManager graphOrientationVertical]) {
+        // Swap width and height, keeping the top-left corner where it is.
         NSRect tmpRect = NSMakeRect(self.frame.origin.x, self.frame.origin.y + self.frame.size.height - self.frame.size.width, self.frame.size.height, self.frame.size.width);
-        [self setMinSize:[self.moduleManager getMinSize]];
+        NSSize minSize = [self.moduleManager getMinSize];
+        tmpRect.size.width = MAX(tmpRect.size.width, minSize.width);
+        tmpRect.size.height = MAX(tmpRect.size.height, minSize.height);
+        [self setMinSize:minSize];
 		[self setFrame:tmpRect display:YES animate:YES];
+        [self.moduleManager windowChangedToSize:self.frame.size];
 	}
     
     // minimize view again if it was originally.
@@ -637,9 +489,8 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     }
     
     // We need to save this parameter right away.
-    NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
-	[defs setObject:([sender indexOfSelectedItem] == 0) ? @"YES" : @"NO" forKey:XRG_graphOrientationVertical];    
-    [defs synchronize];
+	[[NSUserDefaults standardUserDefaults] setObject:vertical ? @"YES" : @"NO" forKey:XRG_graphOrientationVertical];
+    [self.controller.prefController setUpGeneralPanel];
 }
 
 - (IBAction)setAntiAliasing:(id)sender {
@@ -674,11 +525,13 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 
 - (IBAction)setCheckForUpdates:(id)sender {
     [self.appSettings setCheckForUpdates:([sender state] == NSOnState)];
+    [[NSUserDefaults standardUserDefaults] setBool:([sender state] == NSOnState) forKey:XRG_checkForUpdates];
 }
 
 - (IBAction)setDropShadow:(id)sender {
-    [self.parentWindow setHasShadow:([sender state] == NSOnState)];
     [self.appSettings setDropShadow:([sender state] == NSOnState)];
+    [self setHasShadow:self.appSettings.dropShadow];
+    [self invalidateShadow];
 }
 
 - (IBAction)setAutoExpandGraph:(id)sender {
@@ -691,6 +544,8 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 
 - (IBAction)setShowSummary:(id)sender {
     [self.appSettings setShowSummary:([sender state] == NSOnState)];
+    if (self.appSettings.showSummary) [self.backgroundView updateSummary];
+    [self.backgroundView setNeedsDisplay:YES];
 }
 
 - (IBAction)setMinimizeUpDown:(id)sender {
@@ -705,6 +560,186 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     [self.appSettings setShowTotalBandwidthSinceLoad:([sender state] == NSOnState)];
 }
 
+#pragma mark - Layout
+
++ (NSDictionary<NSString *, NSString *> *)moduleDisplayDefaultsKeys {
+    return @{
+        @"CPU":         XRG_showCPUGraph,
+        @"GPU":         XRG_showGPUGraph,
+        @"Memory":      XRG_showMemoryGraph,
+        @"Battery":     XRG_showBatteryGraph,
+        @"Temperature": XRG_showTemperatureGraph,
+        @"Network":     XRG_showNetworkGraph,
+        @"Disk":        XRG_showDiskGraph,
+        @"Weather":     XRG_showWeatherGraph,
+        @"Stock":       XRG_showStockGraph,
+    };
+}
+
+- (void)setModuleNamed:(NSString *)name displayed:(BOOL)displayed {
+    NSString *key = [XRGGraphWindow moduleDisplayDefaultsKeys][name];
+    if (key == nil) return;
+
+    // Never hide the last module: an empty window can't be laid out.
+    if (!displayed && [self.moduleManager numModulesDisplayed] <= 1 && [[self.moduleManager getModuleByName:name] isDisplayed]) {
+        NSBeep();
+        [self.controller.prefController setUpGeneralPanel];   // turn the checkbox back on
+        return;
+    }
+
+    [self.backgroundView expandWindow];
+    [self.moduleManager setModule:name isDisplayed:displayed];
+	[self setMinSize:[self.moduleManager getMinSize]];
+	[self checkWindowSize];
+    [self.moduleManager windowChangedToSize:[self frame].size];
+
+    [[NSUserDefaults standardUserDefaults] setObject:displayed ? @"YES" : @"NO" forKey:key];
+    [self.controller.prefController setUpGeneralPanel];
+}
+
+- (void)resetModuleSizes {
+    [self.moduleManager resetModuleSizes];
+}
+
+#pragma mark - Themes, graph style and menu bar meter
+
+- (void)themeDidChange {
+    // Custom colors are remembered for the appearance they were chosen in.
+    if (self.appliedPaletteIsDark != nil && [[[NSUserDefaults standardUserDefaults] stringForKey:XRG_themeName] length] == 0) {
+        [[NSUserDefaults standardUserDefaults] setObject:[self.appSettings xtfDictionary]
+                                                  forKey:(self.appliedPaletteIsDark.boolValue ? XRG_customPaletteDark : XRG_customPaletteLight)];
+    }
+
+    [self.contentView setNeedsDisplay:YES];
+    for (NSView *subview in self.contentView.subviews) {
+        [subview setNeedsDisplay:YES];
+    }
+    [self.statusItemController refresh];
+}
+
+#pragma mark - Light and dark appearance
+
+static void *XRGAppearanceObservationContext = &XRGAppearanceObservationContext;
+
+- (void)dealloc {
+    if (self.appliedPaletteIsDark != nil) {
+        [NSApp removeObserver:self forKeyPath:@"effectiveAppearance" context:XRGAppearanceObservationContext];
+    }
+}
+
+- (XRGAppearanceMode)appearanceMode {
+    NSInteger mode = [[NSUserDefaults standardUserDefaults] integerForKey:XRG_appearanceMode];
+    return (mode == XRGAppearanceModeLight || mode == XRGAppearanceModeDark) ? (XRGAppearanceMode)mode : XRGAppearanceModeSystem;
+}
+
+- (void)setAppearanceMode:(XRGAppearanceMode)mode {
+    [[NSUserDefaults standardUserDefaults] setInteger:mode forKey:XRG_appearanceMode];
+    [self applyAppearanceModeToApp];
+    [self.controller.prefController setUpColorPanel];
+    // Changing NSApp.appearance changes its effectiveAppearance, which the observer picks up; call
+    // it directly too, so the change is immediate even where that notification is coalesced.
+    [self appearanceDidChange];
+}
+
+// XRG's own windows (Preferences, Sensors, About) and menus follow the chosen mode.
+- (void)applyAppearanceModeToApp {
+    if (@available(macOS 10.14, *)) {
+        switch (self.appearanceMode) {
+            case XRGAppearanceModeLight: NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua]; break;
+            case XRGAppearanceModeDark:  NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]; break;
+            case XRGAppearanceModeSystem: NSApp.appearance = nil; break;
+        }
+    }
+}
+
+- (BOOL)isDarkAppearance {
+    if (@available(macOS 10.14, *)) {
+        NSAppearanceName best = [NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
+        return [best isEqualToString:NSAppearanceNameDarkAqua];
+    }
+    return self.appearanceMode != XRGAppearanceModeLight;
+}
+
+- (void)startFollowingAppearance {
+    // Someone upgrading with custom colors: keep them as the custom palette for the current mode.
+    NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
+    if ([[defs stringForKey:XRG_themeName] length] == 0 && ![defs dictionaryForKey:XRG_customPaletteLight] && ![defs dictionaryForKey:XRG_customPaletteDark]) {
+        [defs setObject:[self.appSettings xtfDictionary] forKey:([self isDarkAppearance] ? XRG_customPaletteDark : XRG_customPaletteLight)];
+    }
+
+    [self applyAppearanceModeToApp];
+    [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:XRGAppearanceObservationContext];
+    [self appearanceDidChange];
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey, id> *)change context:(void *)context {
+    if (context != XRGAppearanceObservationContext) {
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+        return;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self appearanceDidChange];
+    });
+}
+
+// Switches to the light or dark palette when the effective appearance changes.
+- (void)appearanceDidChange {
+    BOOL dark = [self isDarkAppearance];
+    if (self.appliedPaletteIsDark != nil && self.appliedPaletteIsDark.boolValue == dark) return;
+
+    NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
+    NSString *themeName = [defs stringForKey:XRG_themeName];
+    if (themeName.length > 0) {
+        NSDictionary *theme = [XRGThemes xtfDictionaryForThemeNamed:themeName dark:dark];
+        if (theme && [self.appSettings readXTFDictionary:theme]) {
+            [defs setObject:themeName forKey:XRG_themeName];    // readXTFDictionary marks colors as custom
+        }
+    }
+    else {
+        // Custom colors: use the palette made for this mode, or keep the current colors if there isn't one.
+        NSDictionary *palette = [defs dictionaryForKey:(dark ? XRG_customPaletteDark : XRG_customPaletteLight)];
+        if (palette && [XRGSettings isValidXTFDictionary:palette]) {
+            [self.appSettings readXTFDictionary:palette];
+        }
+    }
+
+    self.appliedPaletteIsDark = @(dark);
+    [self.controller.prefController setUpColorPanel];
+    [self themeDidChange];
+}
+
+- (BOOL)applyThemeNamed:(NSString *)themeName {
+    NSDictionary *theme = [XRGThemes xtfDictionaryForThemeNamed:themeName dark:[self isDarkAppearance]];
+    if (!theme || ![self.appSettings readXTFDictionary:theme]) return NO;
+
+    [[NSUserDefaults standardUserDefaults] setObject:themeName forKey:XRG_themeName];
+    [self.controller.prefController setUpColorPanel];
+    [self themeDidChange];
+    return YES;
+}
+
+- (void)setModernGraphs:(BOOL)enabled {
+    [self.appSettings setModernGraphs:enabled];
+    [[NSUserDefaults standardUserDefaults] setBool:enabled forKey:XRG_modernGraphs];
+    [self themeDidChange];
+}
+
+- (void)setShowMenuBarMeter:(BOOL)show {
+    [self.appSettings setShowMenuBarMeter:show];
+    [[NSUserDefaults standardUserDefaults] setBool:show forKey:XRG_showMenuBarMeter];
+
+    if (show) {
+        if (!self.statusItemController) {
+            self.statusItemController = [[XRGStatusItemController alloc] initWithSettings:self.appSettings graphWindow:self];
+        }
+        [self.statusItemController start];
+    }
+    else {
+        [self.statusItemController stop];
+        self.statusItemController = nil;
+    }
+}
+
 - (IBAction)setObjectsToColor:(id)sender {
     switch ([sender tag]) {
         case 21: [self.appSettings setBackgroundColor: [sender color]]; break;
@@ -715,7 +750,8 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
         case 26: [self.appSettings setBorderColor:     [sender color]]; break;
         case 27: [self.appSettings setTextColor:       [sender color]]; break;
     }
-	[[self contentView] setNeedsDisplay:YES];
+    [[NSUserDefaults standardUserDefaults] setObject:@"" forKey:XRG_themeName];   // custom colors
+    [self themeDidChange];
 }
 
 - (void)setObjectsToTransparency:(id) sender {
@@ -729,9 +765,8 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
         case 27: [self.appSettings setTextTransparency:       [sender floatValue]]; break;
     }
 
-    for (NSView *subview in self.contentView.subviews) {
-        [subview setNeedsDisplay:YES];
-    }
+    [[NSUserDefaults standardUserDefaults] setObject:@"" forKey:XRG_themeName];   // custom colors
+    [self themeDidChange];
 }
 
 - (IBAction)setFastCPUUsageCheckbox:(id)sender {
@@ -799,23 +834,31 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     [self.memoryView setNeedsDisplay:YES];
 }
 
+// The sensor key of the chosen menu item.  "None" has no key, and when it's chosen the pop-up
+// button, not the item, sends the action.
+static NSString *XRGSensorKeyFromSender(id sender) {
+    NSMenuItem *item = [sender isKindOfClass:[NSPopUpButton class]] ? [(NSPopUpButton *)sender selectedItem] : sender;
+    id key = [item isKindOfClass:[NSMenuItem class]] ? item.representedObject : nil;
+    return [key isKindOfClass:[NSString class]] ? key : nil;
+}
+
 - (IBAction)setTempUnits:(id)sender {
     [self.appSettings setTempUnits: [sender indexOfSelectedItem]];
     [self.temperatureView setNeedsDisplay:YES];
 }
 
-- (IBAction)setTempFG1Location:(NSMenuItem *)sender {
-    [self.appSettings setTempFG1Location:sender.representedObject];
+- (IBAction)setTempFG1Location:(id)sender {
+    [self.appSettings setTempFG1Location:XRGSensorKeyFromSender(sender)];
     [self.temperatureView setNeedsDisplay:YES];
 }
 
-- (IBAction)setTempFG2Location:(NSMenuItem *)sender {
-    [self.appSettings setTempFG2Location:sender.representedObject];
+- (IBAction)setTempFG2Location:(id)sender {
+    [self.appSettings setTempFG2Location:XRGSensorKeyFromSender(sender)];
     [self.temperatureView setNeedsDisplay:YES];
 }
 
-- (IBAction)setTempFG3Location:(NSMenuItem *)sender {
-    [self.appSettings setTempFG3Location:sender.representedObject];
+- (IBAction)setTempFG3Location:(id)sender {
+    [self.appSettings setTempFG3Location:XRGSensorKeyFromSender(sender)];
     [self.temperatureView setNeedsDisplay:YES];
 }
 
@@ -836,6 +879,12 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
         else
             [self.appSettings setNetworkInterface:@"All"];
     }
+}
+
+- (IBAction)setDiskDevice:(id)sender {
+    NSString *device = [sender indexOfSelectedItem] <= 0 ? @"All" : [sender titleOfSelectedItem];
+    [self.appSettings setDiskDevice:device];
+    [self.diskView diskDeviceChanged];
 }
 
 - (IBAction)setDiskGraphMode:(id)sender {
@@ -897,19 +946,11 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 
 ///// Action Helpers /////
 
-- (void)setWindowLevelHelper:(NSInteger)index
-{
-    if (index == 0)
-    {
-        [self setLevel:NSNormalWindowLevel];
-    }
-    else if (index == 1)
-    {
-        [self setLevel:NSFloatingWindowLevel];
-    }
-    else {
-        [self setLevel:kCGBackstopMenuLevel];
-    }
+- (void)setWindowLevelHelper:(NSInteger)index {
+    // -1 Background (behind other apps' windows, above the desktop), 0 Normal, 1 Foreground (floating).
+    if (index == 1)       [self setLevel:NSFloatingWindowLevel];
+    else if (index == -1) [self setLevel:kCGBackstopMenuLevel];
+    else                  [self setLevel:NSNormalWindowLevel];
 }
 
 - (NSColor *)colorForTag:(NSInteger)aTag {
@@ -995,50 +1036,224 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 }
 
 - (BOOL)isMovableByWindowBackground {
-	return YES;
+	// XRG moves itself in sendEvent: (with snapping); the system must not move it as well.
+	return NO;
+}
+
+#pragma mark - Moving, resizing and separator dragging
+
+typedef NS_OPTIONS(NSUInteger, XRGResizeEdges) {
+    XRGResizeEdgeNone   = 0,
+    XRGResizeEdgeLeft   = 1 << 0,
+    XRGResizeEdgeRight  = 1 << 1,
+    XRGResizeEdgeBottom = 1 << 2,
+    XRGResizeEdgeTop    = 1 << 3,
+};
+
+typedef NS_ENUM(NSInteger, XRGMouseOperation) {
+    XRGMouseOperationNone = 0,
+    XRGMouseOperationMove,
+    XRGMouseOperationResize,
+    XRGMouseOperationSeparator,
+};
+
+static XRGMouseOperation xrgMouseOperation = XRGMouseOperationNone;
+static XRGResizeEdges xrgResizeEdges = XRGResizeEdgeNone;
+static NSRect xrgFrameAtDragStart;
+static NSInteger xrgSeparatorIndex = -1;
+static NSPoint xrgLastSeparatorPoint;
+
+// How close to the window's edge (in points) a click has to be to resize instead of move.
+- (CGFloat)resizeGrabWidth {
+    return MAX(5.0, self.borderWidth + 2.0);
+}
+
+- (XRGResizeEdges)resizeEdgesAtPoint:(NSPoint)p {
+    if (self.minimized) return XRGResizeEdgeNone;
+
+    NSRect bounds = self.contentView.bounds;
+    CGFloat grab = [self resizeGrabWidth];
+    CGFloat corner = grab * 2.5;    // corners are easier to hit than the thin edges
+    XRGResizeEdges edges = XRGResizeEdgeNone;
+
+    BOOL nearLeft = p.x - NSMinX(bounds) < grab, nearRight = NSMaxX(bounds) - p.x < grab;
+    BOOL nearBottom = p.y - NSMinY(bounds) < grab, nearTop = NSMaxY(bounds) - p.y < grab;
+    BOOL cornerLeft = p.x - NSMinX(bounds) < corner, cornerRight = NSMaxX(bounds) - p.x < corner;
+    BOOL cornerBottom = p.y - NSMinY(bounds) < corner, cornerTop = NSMaxY(bounds) - p.y < corner;
+
+    if (nearLeft || ((nearBottom || nearTop) && cornerLeft)) edges |= XRGResizeEdgeLeft;
+    if (nearRight || ((nearBottom || nearTop) && cornerRight)) edges |= XRGResizeEdgeRight;
+    if (nearBottom || ((nearLeft || nearRight) && cornerBottom)) edges |= XRGResizeEdgeBottom;
+    if (nearTop || ((nearLeft || nearRight) && cornerTop)) edges |= XRGResizeEdgeTop;
+    return edges;
+}
+
+- (NSInteger)separatorIndexAtPoint:(NSPoint)p {
+    if (self.minimized) return -1;
+
+    NSArray<NSValue *> *rects = [self.moduleManager separatorRects];
+    for (NSInteger i = 0; i < (NSInteger)rects.count; i++) {
+        if (NSPointInRect(p, rects[i].rectValue)) return i;
+    }
+    return -1;
+}
+
+- (NSCursor *)cursorForResizeEdges:(XRGResizeEdges)edges {
+    if (edges == XRGResizeEdgeNone) return nil;
+
+    if (@available(macOS 15.0, *)) {
+        NSCursorFrameResizePosition position = 0;
+        if (edges & XRGResizeEdgeTop)    position |= NSCursorFrameResizePositionTop;
+        if (edges & XRGResizeEdgeBottom) position |= NSCursorFrameResizePositionBottom;
+        if (edges & XRGResizeEdgeLeft)   position |= NSCursorFrameResizePositionLeft;
+        if (edges & XRGResizeEdgeRight)  position |= NSCursorFrameResizePositionRight;
+        return [NSCursor frameResizeCursorFromPosition:position inDirections:NSCursorFrameResizeDirectionsAll];
+    }
+
+    BOOL horizontal = (edges & (XRGResizeEdgeLeft | XRGResizeEdgeRight)) != 0;
+    BOOL vertical = (edges & (XRGResizeEdgeTop | XRGResizeEdgeBottom)) != 0;
+    if (horizontal && !vertical) return [NSCursor resizeLeftRightCursor];
+    if (vertical && !horizontal) return [NSCursor resizeUpDownCursor];
+    return [NSCursor crosshairCursor];      // corners: no diagonal resize cursor before macOS 15
+}
+
+- (NSCursor *)separatorCursor {
+    return [self.moduleManager graphOrientationVertical] ? [NSCursor resizeUpDownCursor] : [NSCursor resizeLeftRightCursor];
+}
+
+- (void)updateCursorForPoint:(NSPoint)p {
+    if (xrgMouseOperation != XRGMouseOperationNone) return;
+
+    NSCursor *cursor = [self cursorForResizeEdges:[self resizeEdgesAtPoint:p]];
+    if (!cursor && [self separatorIndexAtPoint:p] >= 0) cursor = [self separatorCursor];
+    [(cursor ?: [NSCursor arrowCursor]) set];
+}
+
+- (void)updateTrackingForCursor {
+    NSView *view = self.contentView;
+    for (NSTrackingArea *area in view.trackingAreas) {
+        if (area.owner == self) [view removeTrackingArea:area];
+    }
+    NSTrackingArea *area = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                        options:(NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect)
+                                                          owner:self
+                                                       userInfo:nil];
+    [view addTrackingArea:area];
+}
+
+- (void)mouseMoved:(NSEvent *)event {
+    [self updateCursorForPoint:[event locationInWindow]];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    if (xrgMouseOperation == XRGMouseOperationNone) [[NSCursor arrowCursor] set];
+}
+
+- (NSRect)resizedFrameForMouse:(NSPoint)mouse {
+    NSRect frame = xrgFrameAtDragStart;
+    CGFloat dx = mouse.x - self.dragStart.x;
+    CGFloat dy = mouse.y - self.dragStart.y;
+    NSSize minSize = [self.moduleManager getMinSize];
+
+    if (xrgResizeEdges & XRGResizeEdgeRight) {
+        frame.size.width = MAX(minSize.width, xrgFrameAtDragStart.size.width + dx);
+    }
+    if (xrgResizeEdges & XRGResizeEdgeLeft) {
+        frame.size.width = MAX(minSize.width, xrgFrameAtDragStart.size.width - dx);
+        frame.origin.x = NSMaxX(xrgFrameAtDragStart) - frame.size.width;
+    }
+    if (xrgResizeEdges & XRGResizeEdgeTop) {
+        frame.size.height = MAX(minSize.height, xrgFrameAtDragStart.size.height + dy);
+    }
+    if (xrgResizeEdges & XRGResizeEdgeBottom) {
+        frame.size.height = MAX(minSize.height, xrgFrameAtDragStart.size.height - dy);
+        frame.origin.y = NSMaxY(xrgFrameAtDragStart) - frame.size.height;
+    }
+    return NSIntegralRect(frame);
 }
 
 - (void)sendEvent:(NSEvent *)theEvent {
     NSEventType type = [theEvent type];
-    NSRect theEventLocationInWindowRect = NSZeroRect;
-    theEventLocationInWindowRect.origin = [theEvent locationInWindow];
-    
+    NSPoint locationInWindow = [theEvent locationInWindow];
+    NSPoint mouseOnScreen = [self convertPointToScreen:locationInWindow];
+
     switch (type) {
         case NSEventTypeLeftMouseDown:
         {
-            // Check if the locationInWindow is around the window border.
-            if (NSPointInRect([theEvent locationInWindow], NSInsetRect(self.contentView.bounds, self.borderWidth, self.borderWidth))) {
-                self.draggingWindow = YES;
-                self.dragStart = [self convertRectToScreen:theEventLocationInWindowRect].origin;
-                self.originAtDragStart = [self frame].origin;
+            // A double click is the title bar's minimize/expand gesture: leave it to the views.
+            if (theEvent.clickCount > 1) break;
+
+            self.dragStart = mouseOnScreen;
+            self.originAtDragStart = self.frame.origin;
+            xrgFrameAtDragStart = self.frame;
+
+            XRGResizeEdges edges = [self resizeEdgesAtPoint:locationInWindow];
+            NSInteger separator = (edges == XRGResizeEdgeNone) ? [self separatorIndexAtPoint:locationInWindow] : -1;
+
+            if (edges != XRGResizeEdgeNone) {
+                xrgMouseOperation = XRGMouseOperationResize;
+                xrgResizeEdges = edges;
+                [[self cursorForResizeEdges:edges] set];
+                return;     // the views never see a resize
             }
-            break;
+            if (separator >= 0) {
+                xrgMouseOperation = XRGMouseOperationSeparator;
+                xrgSeparatorIndex = separator;
+                xrgLastSeparatorPoint = mouseOnScreen;
+                [[self separatorCursor] set];
+                return;
+            }
+
+            xrgMouseOperation = XRGMouseOperationMove;
+            self.draggingWindow = YES;
+            break;          // views still get the click (e.g. a double click on the title)
         }
 
         case NSEventTypeLeftMouseDragged:
         {
-            if (self.draggingWindow) {
-                NSPoint dragLoc = [self convertRectToScreen:theEventLocationInWindowRect].origin;
+            if (xrgMouseOperation == XRGMouseOperationResize) {
+                NSRect newFrame = [self resizedFrameForMouse:mouseOnScreen];
+                if (!NSEqualRects(newFrame, self.frame)) {
+                    [self setFrame:newFrame display:YES];
+                    [self.moduleManager windowChangedToSize:newFrame.size];
+                }
+                return;
+            }
+            if (xrgMouseOperation == XRGMouseOperationSeparator) {
+                CGFloat delta = [self.moduleManager graphOrientationVertical]
+                    ? xrgLastSeparatorPoint.y - mouseOnScreen.y     // dragging down grows the module above
+                    : mouseOnScreen.x - xrgLastSeparatorPoint.x;    // dragging right grows the module on the left
+                if (fabs(delta) >= 1) {
+                    [self.moduleManager moveSeparatorAtIndex:xrgSeparatorIndex byDelta:round(delta)];
+                    xrgLastSeparatorPoint = mouseOnScreen;
+                }
+                return;
+            }
+            if (xrgMouseOperation == XRGMouseOperationMove && self.draggingWindow) {
                 NSPoint newOrigin = self.originAtDragStart;
-                newOrigin.x += dragLoc.x - self.dragStart.x;
-                newOrigin.y += dragLoc.y - self.dragStart.y;
-                
-                // Snap.
-                newOrigin = [self snap:newOrigin];
-                
-                [self setFrameOrigin:newOrigin];
+                newOrigin.x += mouseOnScreen.x - self.dragStart.x;
+                newOrigin.y += mouseOnScreen.y - self.dragStart.y;
+                [self setFrameOrigin:[self snap:newOrigin]];
             }
             break;
         }
-            
+
         case NSEventTypeLeftMouseUp:
         {
-            if (self.draggingWindow) {
-                self.draggingWindow = NO;
+            XRGMouseOperation finished = xrgMouseOperation;
+            xrgMouseOperation = XRGMouseOperationNone;
+            xrgResizeEdges = XRGResizeEdgeNone;
+            xrgSeparatorIndex = -1;
+            self.draggingWindow = NO;
+
+            if (finished == XRGMouseOperationResize || finished == XRGMouseOperationSeparator) {
+                [self saveFrameUsingName:@"xrg_window"];
+                [self updateCursorForPoint:locationInWindow];
+                return;
             }
             break;
         }
-            
+
         default:
             break;
     }

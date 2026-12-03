@@ -151,7 +151,8 @@
     hasGoodDisplayData   = NO;
 
     stationName = [icao uppercaseString];
-    NSString *URLString1 = @"https://aviationweather.gov/api/data/metar/?format=raw&hours=24&taf=off&layout=off&date=0&ids=";
+    // aviationweather.gov's Data API rejects unknown parameters (the old taf/layout/date ones now return HTTP 400).
+    NSString *URLString1 = @"https://aviationweather.gov/api/data/metar?format=raw&hours=24&ids=";
     NSString *URLString2 = @"https://weather.ral.ucar.edu/surface/index.php?hoursStr=24&metarIds=";
 
     // Set the new URL strings
@@ -334,7 +335,16 @@
     }
     
     // Take out all HTML tags
-    [sms setString:[[s substringFromIndex: [s rangeOfString:stationName].location] stringWithoutXMLTags]]; 
+    [sms setString:[[s substringFromIndex: [s rangeOfString:stationName].location] stringWithoutXMLTags]];
+
+    // The current aviationweather.gov API puts each report on its own line, prefixed with its
+    // type ("METAR KMOP ..." or "SPECI KMOP ...").  Normalize that to the space-separated stream
+    // of reports this parser expects, so the type keyword never ends up inside a report.
+    for (NSString *reportType in @[@"METAR ", @"SPECI "]) {
+        [sms replaceOccurrencesOfString:reportType withString:@"" options:NSLiteralSearch range:NSMakeRange(0, sms.length)];
+    }
+    [sms replaceOccurrencesOfString:@"\r" withString:@" " options:NSLiteralSearch range:NSMakeRange(0, sms.length)];
+    [sms replaceOccurrencesOfString:@"\n" withString:@" " options:NSLiteralSearch range:NSMakeRange(0, sms.length)];
         
     [metarArray removeAllObjects]; 
     while (true) {
@@ -1281,7 +1291,7 @@ NSInteger matchRegex(char *pattern, char *inString) {
     tMI = [[NSMenuItem alloc] initWithTitle:@"Open XRG Weather Preferences..." action:@selector(openWeatherPreferences:) keyEquivalent:@""];
     [myMenu addItem:tMI];
     
-    return myMenu;
+    return [self finishContextMenu:myMenu];
 }
 
 - (void)openWeatherPreferences:(NSEvent *)theEvent {

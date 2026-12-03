@@ -67,6 +67,12 @@ typedef struct network_interface_stats {
 #define XRG_minimizeUpDown              @"minimizeUpDown"
 #define XRG_windowIsMinimized			@"windowIsMinimized"
 #define XRG_isDockIconHidden            @"isDockIconHidden"
+#define XRG_modernGraphs                @"modernGraphs"
+#define XRG_showMenuBarMeter            @"showMenuBarMeter"
+#define XRG_themeName                   @"themeName"
+#define XRG_appearanceMode              @"appearanceMode"       // XRGAppearanceMode
+#define XRG_customPaletteLight          @"customPaletteLight"   // custom colors used in light mode (.xtf dictionary)
+#define XRG_customPaletteDark           @"customPaletteDark"    // custom colors used in dark mode (.xtf dictionary)
 
 #define XRG_backgroundColor				@"backgroundColor"
 #define XRG_graphBGColor				@"graphBGColor"
@@ -115,6 +121,7 @@ typedef struct network_interface_stats {
 #define XRG_networkInterface            @"networkInterface"
 
 #define XRG_diskGraphMode				@"diskGraphMode"
+#define XRG_diskDevice					@"diskDevice"
 
 #define XRG_ICAO						@"icao"
 #define XRG_secondaryWeatherGraph		@"secondaryWeatherGraph"

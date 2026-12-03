@@ -372,7 +372,7 @@
         [myMenu addItem:tMI];
     }
     
-    return myMenu;
+    return [self finishContextMenu:myMenu];
 }
 
 - (void)openEnergySaverSystemPreferences:(NSEvent *)theEvent {

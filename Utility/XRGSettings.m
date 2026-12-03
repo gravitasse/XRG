@@ -25,6 +25,7 @@
 //
 
 #import "XRGSettings.h"
+#import "XRGCompat.h"
 #import "definitions.h"
 
 @implementation XRGSettings
@@ -52,9 +53,9 @@
 		self.alignRight = [[NSParagraphStyle defaultParagraphStyle] mutableCopyWithZone: nil];
 		self.alignLeft = [[NSParagraphStyle defaultParagraphStyle] mutableCopyWithZone: nil];
 		self.alignCenter = [[NSParagraphStyle defaultParagraphStyle] mutableCopyWithZone: nil];
-		[self.alignRight  setAlignment:NSRightTextAlignment];
-		[self.alignLeft   setAlignment:NSLeftTextAlignment];
-		[self.alignCenter setAlignment:NSCenterTextAlignment];
+		[self.alignRight  setAlignment:NSTextAlignmentRight];
+		[self.alignLeft   setAlignment:NSTextAlignmentLeft];
+		[self.alignCenter setAlignment:NSTextAlignmentCenter];
 		[self.alignLeft setLineBreakMode:NSLineBreakByTruncatingMiddle];
 
 		self.alignRightAttributes = [NSMutableDictionary dictionary];
@@ -102,67 +103,65 @@
 		self.stickyWindow                = YES;
 		self.netGraphMode                = 0;
 		self.diskGraphMode               = 0;
+		self.diskDevice                  = @"All";
 		self.dropShadow                  = NO;
 		self.showTotalBandwidthSinceBoot = YES;
 		self.showTotalBandwidthSinceLoad = YES;
 		self.networkInterface            = @"All";
 		self.windowTitle                 = @"";
         self.isDockIconHidden            = NO;
+        self.modernGraphs                = YES;
+        self.showMenuBarMeter            = NO;
 	}
 	
 	return self;
 }
 
-- (void) readXTFDictionary:(NSDictionary *)xtfD {
-	@try {
-		NSData *d = xtfD[XRG_backgroundColor];
-		[self setBackgroundColor:[NSUnarchiver unarchiveObjectWithData:d]];
-		
-		d = xtfD[XRG_graphBGColor];
-		[self setGraphBGColor:[NSUnarchiver unarchiveObjectWithData:d]];
-		
-		d = xtfD[XRG_graphFG1Color];
-		[self setGraphFG1Color:[NSUnarchiver unarchiveObjectWithData:d]];
-		
-		d = xtfD[XRG_graphFG2Color];
-		[self setGraphFG2Color:[NSUnarchiver unarchiveObjectWithData:d]];
-		
-		d = xtfD[XRG_graphFG3Color];
-		[self setGraphFG3Color:[NSUnarchiver unarchiveObjectWithData:d]];
-		
-		d = xtfD[XRG_borderColor];
-		[self setBorderColor:[NSUnarchiver unarchiveObjectWithData:d]];
-		
-		d = xtfD[XRG_textColor];
-		[self setTextColor:[NSUnarchiver unarchiveObjectWithData:d]];
-		
-		NSNumber *n = (NSNumber *)xtfD[XRG_backgroundTransparency];
-		[self setBackgroundTransparency: [n floatValue]];
-		
-		n = (NSNumber *)xtfD[XRG_graphBGTransparency];
-		[self setGraphBGTransparency:    [n floatValue]];
-		
-		n = (NSNumber *)xtfD[XRG_graphFG1Transparency];
-		[self setGraphFG1Transparency:   [n floatValue]];
-		
-		n = (NSNumber *)xtfD[XRG_graphFG2Transparency];
-		[self setGraphFG2Transparency:   [n floatValue]];
-		
-		n = (NSNumber *)xtfD[XRG_graphFG3Transparency];
-		[self setGraphFG3Transparency:   [n floatValue]];
-		
-		n = (NSNumber *)xtfD[XRG_borderTransparency];
-		[self setBorderTransparency:     [n floatValue]];
-		
-		n = (NSNumber *)xtfD[XRG_textTransparency];
-		[self setTextTransparency:       [n floatValue]];
-	} @catch (NSException *e) {
-		NSRunInformationalAlertPanel(@"Error", @"The file dragged is not a valid theme file.", @"OK", nil, nil);
-	}
-	
-	// Now save the new theme values to our prefs file
++ (BOOL) isValidXTFDictionary:(NSDictionary *)xtfD {
+    if (![xtfD isKindOfClass:[NSDictionary class]]) return NO;
+
+    for (NSString *key in @[XRG_backgroundColor, XRG_graphBGColor, XRG_graphFG1Color, XRG_graphFG2Color, XRG_graphFG3Color, XRG_borderColor, XRG_textColor]) {
+        if ([XRGCompat colorFromData:xtfD[key]] == nil) return NO;
+    }
+
+    return YES;
+}
+
+- (BOOL) readXTFDictionary:(NSDictionary *)xtfD {
+    if (![XRGSettings isValidXTFDictionary:xtfD]) {
+        [XRGCompat showAlertWithTitle:@"Error" message:@"The file dragged is not a valid theme file."];
+        return NO;
+    }
+
+    // Transparencies first, so that each color picks up its final alpha when it is set.
+    // A missing transparency keeps the current value.
+    NSDictionary<NSString *, NSString *> *transparencyKeys = @{
+        XRG_backgroundTransparency: @"backgroundTransparency",
+        XRG_graphBGTransparency:    @"graphBGTransparency",
+        XRG_graphFG1Transparency:   @"graphFG1Transparency",
+        XRG_graphFG2Transparency:   @"graphFG2Transparency",
+        XRG_graphFG3Transparency:   @"graphFG3Transparency",
+        XRG_borderTransparency:     @"borderTransparency",
+        XRG_textTransparency:       @"textTransparency",
+    };
+    for (NSString *key in transparencyKeys) {
+        id n = xtfD[key];
+        if ([n respondsToSelector:@selector(doubleValue)]) {
+            [self setValue:@(MIN(1.0, MAX(0.0, [n doubleValue]))) forKey:transparencyKeys[key]];
+        }
+    }
+
+    self.backgroundColor = [XRGCompat colorFromData:xtfD[XRG_backgroundColor]];
+    self.graphBGColor    = [XRGCompat colorFromData:xtfD[XRG_graphBGColor]];
+    self.graphFG1Color   = [XRGCompat colorFromData:xtfD[XRG_graphFG1Color]];
+    self.graphFG2Color   = [XRGCompat colorFromData:xtfD[XRG_graphFG2Color]];
+    self.graphFG3Color   = [XRGCompat colorFromData:xtfD[XRG_graphFG3Color]];
+    self.borderColor     = [XRGCompat colorFromData:xtfD[XRG_borderColor]];
+    self.textColor       = [XRGCompat colorFromData:xtfD[XRG_textColor]];
+
+    // Now save the new theme values to our prefs file.
     NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
-	
+
     [defs setFloat:[self backgroundTransparency] forKey:XRG_backgroundTransparency];
     [defs setFloat:[self graphBGTransparency]    forKey:XRG_graphBGTransparency];
     [defs setFloat:[self graphFG1Transparency]   forKey:XRG_graphFG1Transparency];
@@ -170,16 +169,44 @@
     [defs setFloat:[self graphFG3Transparency]   forKey:XRG_graphFG3Transparency];
     [defs setFloat:[self borderTransparency]     forKey:XRG_borderTransparency];
     [defs setFloat:[self textTransparency]       forKey:XRG_textTransparency];
-    
-    [defs setObject:[NSArchiver archivedDataWithRootObject:[self backgroundColor]] forKey:XRG_backgroundColor];
-    [defs setObject:[NSArchiver archivedDataWithRootObject:[self graphBGColor]] forKey: XRG_graphBGColor];
-    [defs setObject:[NSArchiver archivedDataWithRootObject:[self graphFG1Color]] forKey: XRG_graphFG1Color];
-    [defs setObject:[NSArchiver archivedDataWithRootObject: [self graphFG2Color]] forKey: XRG_graphFG2Color];
-    [defs setObject:[NSArchiver archivedDataWithRootObject: [self graphFG3Color]] forKey: XRG_graphFG3Color];
-    [defs setObject:[NSArchiver archivedDataWithRootObject: [self borderColor]] forKey: XRG_borderColor];
-    [defs setObject:[NSArchiver archivedDataWithRootObject: [self textColor]] forKey: XRG_textColor];
-	
-    [defs synchronize];
+
+    [defs setObject:[XRGCompat archivedDataWithObject:[self backgroundColor]] forKey:XRG_backgroundColor];
+    [defs setObject:[XRGCompat archivedDataWithObject:[self graphBGColor]]    forKey:XRG_graphBGColor];
+    [defs setObject:[XRGCompat archivedDataWithObject:[self graphFG1Color]]   forKey:XRG_graphFG1Color];
+    [defs setObject:[XRGCompat archivedDataWithObject:[self graphFG2Color]]   forKey:XRG_graphFG2Color];
+    [defs setObject:[XRGCompat archivedDataWithObject:[self graphFG3Color]]   forKey:XRG_graphFG3Color];
+    [defs setObject:[XRGCompat archivedDataWithObject:[self borderColor]]     forKey:XRG_borderColor];
+    [defs setObject:[XRGCompat archivedDataWithObject:[self textColor]]       forKey:XRG_textColor];
+
+    // A theme loaded from a file is not one of the named built-in themes.
+    [defs setObject:@"" forKey:XRG_themeName];
+
+    return YES;
+}
+
+- (NSDictionary *) xtfDictionary {
+    NSMutableDictionary *xtf = [NSMutableDictionary dictionary];
+    NSDictionary<NSString *, NSColor *> *colors = @{
+        XRG_backgroundColor: self.backgroundColor ?: [NSColor blackColor],
+        XRG_graphBGColor:    self.graphBGColor ?: [NSColor blackColor],
+        XRG_graphFG1Color:   self.graphFG1Color ?: [NSColor whiteColor],
+        XRG_graphFG2Color:   self.graphFG2Color ?: [NSColor whiteColor],
+        XRG_graphFG3Color:   self.graphFG3Color ?: [NSColor whiteColor],
+        XRG_borderColor:     self.borderColor ?: [NSColor grayColor],
+        XRG_textColor:       self.textColor ?: [NSColor whiteColor],
+    };
+    for (NSString *key in colors) {
+        NSData *data = [XRGCompat archivedDataWithObject:[colors[key] colorWithAlphaComponent:1.0]];
+        if (data) xtf[key] = data;
+    }
+    xtf[XRG_backgroundTransparency] = @(self.backgroundTransparency);
+    xtf[XRG_graphBGTransparency]    = @(self.graphBGTransparency);
+    xtf[XRG_graphFG1Transparency]   = @(self.graphFG1Transparency);
+    xtf[XRG_graphFG2Transparency]   = @(self.graphFG2Transparency);
+    xtf[XRG_graphFG3Transparency]   = @(self.graphFG3Transparency);
+    xtf[XRG_borderTransparency]     = @(self.borderTransparency);
+    xtf[XRG_textTransparency]       = @(self.textTransparency);
+    return xtf;
 }
 
 - (void) setBackgroundColor:(NSColor *)color {

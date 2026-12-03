@@ -33,7 +33,8 @@
 #include <sys/ucred.h>
 #include <sys/mount.h>
 
-void getDISKcounters(io_iterator_t drivelist, io_stats *i_dsk, io_stats *o_dsk);
+void getDISKcounters(io_iterator_t drivelist, NSString *device, io_stats *i_dsk, io_stats *o_dsk);
+static NSString *bsdNameOfDriver(io_registry_entry_t driver);
 
 @implementation XRGDiskView
 
@@ -66,8 +67,8 @@ void getDISKcounters(io_iterator_t drivelist, io_stats *i_dsk, io_stats *o_dsk);
 	[self updateVolumeInfo];
     
     // Run through the stats collectors once so we don't have an initial spike.
-    getDISKcounters(drivelist, &fast_i, &fast_o);
-    getDISKcounters(drivelist, &i_dsk, &o_dsk);
+    getDISKcounters(drivelist, appSettings.diskDevice, &fast_i, &fast_o);
+    getDISKcounters(drivelist, appSettings.diskDevice, &i_dsk, &o_dsk);
     
     NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];    
     m = [[XRGModule alloc] initWithName:@"Disk" andReference:self];
@@ -163,7 +164,7 @@ void getDISKcounters(io_iterator_t drivelist, io_stats *i_dsk, io_stats *o_dsk);
 
 - (void)fastUpdate:(NSTimer *)aTimer {
 	if ([self shouldDrawMiniGraph]) {
-		getDISKcounters(drivelist, &fast_i, &fast_o);    
+		getDISKcounters(drivelist, appSettings.diskDevice, &fast_i, &fast_o);
 		
 		fast_i.bytes_delta = fast_i.bytes - fast_i.bytes_prev;
 		fast_o.bytes_delta = fast_o.bytes - fast_o.bytes_prev;
@@ -192,7 +193,7 @@ void getDISKcounters(io_iterator_t drivelist, io_stats *i_dsk, io_stats *o_dsk);
     if (currentIndex == numSamples)
         currentIndex = 0;
     
-    getDISKcounters(drivelist, &i_dsk, &o_dsk);    
+    getDISKcounters(drivelist, appSettings.diskDevice, &i_dsk, &o_dsk);
 
     i_dsk.bytes_delta = i_dsk.bytes - i_dsk.bytes_prev;
     o_dsk.bytes_delta = o_dsk.bytes - o_dsk.bytes_prev;
@@ -245,6 +246,36 @@ void getDISKcounters(io_iterator_t drivelist, io_stats *i_dsk, io_stats *o_dsk);
     IOServiceGetMatchingServices(masterPort, 
                                  IOServiceMatching("IOBlockStorageDriver"), 
                                  &drivelist);
+}
+
++ (NSArray<NSString *> *)diskDeviceNames {
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    io_iterator_t drivers = IO_OBJECT_NULL;
+    if (IOServiceGetMatchingServices(kIOMasterPortDefault, IOServiceMatching("IOBlockStorageDriver"), &drivers) != KERN_SUCCESS) return names;
+
+    io_registry_entry_t driver;
+    while ((driver = IOIteratorNext(drivers))) {
+        NSString *name = bsdNameOfDriver(driver);
+        if (name && ![names containsObject:name]) [names addObject:name];
+        IOObjectRelease(driver);
+    }
+    IOObjectRelease(drivers);
+
+    [names sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        return [a compare:b options:NSNumericSearch];
+    }];
+    return names;
+}
+
+- (void)diskDeviceChanged {
+    // Start the deltas from the new device's current totals.
+    getDISKcounters(drivelist, appSettings.diskDevice, &fast_i, &fast_o);
+    getDISKcounters(drivelist, appSettings.diskDevice, &i_dsk, &o_dsk);
+    fast_i.bytes_prev = fast_i.bytes; fast_o.bytes_prev = fast_o.bytes;
+    i_dsk.bytes_prev = i_dsk.bytes;   o_dsk.bytes_prev = o_dsk.bytes;
+    fastReadBytes = fastWriteBytes = 0;
+    [self clearData:nil];
+    [self setNeedsDisplay:YES];
 }
 
 - (void) updateVolumeInfo {
@@ -328,8 +359,12 @@ void getDISKcounters(io_iterator_t drivelist, io_stats *i_dsk, io_stats *o_dsk);
 	if ([@"Disk1023.9K W" sizeWithAttributes:[appSettings alignRightAttributes]].width + 6 > [self frame].size.width) {
 		[leftText setString:@"D"];
 	}
-	else {
+	else if ([appSettings.diskDevice isEqualToString:@"All"] || appSettings.diskDevice.length == 0 ||
+	         [[@"Disk " stringByAppendingString:appSettings.diskDevice] sizeWithAttributes:[appSettings alignRightAttributes]].width + [@"1023.9K W" sizeWithAttributes:[appSettings alignRightAttributes]].width + 6 > [self frame].size.width) {
 		[leftText setString:@"Disk"];
+	}
+	else {
+		[leftText setString:[@"Disk " stringByAppendingString:appSettings.diskDevice]];   // only one disk is graphed
 	}
     
     NSRect tmpRect = NSMakeRect(3, graphSize.height - textRectHeight, graphSize.width - 6, textRectHeight);    
@@ -422,7 +457,7 @@ void getDISKcounters(io_iterator_t drivelist, io_stats *i_dsk, io_stats *o_dsk);
     tMI = [[NSMenuItem alloc] initWithTitle:@"Open XRG Disk Preferences..." action:@selector(openDiskPreferences:) keyEquivalent:@""];
     [myMenu addItem:tMI];
     
-    return myMenu;
+    return [self finishContextMenu:myMenu];
 }
 
 - (void)openDiskUtility:(NSEvent *)theEvent {
@@ -472,13 +507,28 @@ void getDISKcounters(io_iterator_t drivelist, io_stats *i_dsk, io_stats *o_dsk);
 
 @end
 
-void getDISKcounters(io_iterator_t drivelist, io_stats *i_dsk, io_stats *o_dsk)
+// The BSD name ("disk0") of the whole-disk media a block storage driver serves, or nil.
+static NSString *bsdNameOfDriver(io_registry_entry_t driver) {
+    io_registry_entry_t media = IO_OBJECT_NULL;
+    if (IORegistryEntryGetChildEntry(driver, kIOServicePlane, &media) != KERN_SUCCESS) return nil;
+    NSString *name = CFBridgingRelease(IORegistryEntryCreateCFProperty(media, CFSTR(kIOBSDNameKey), kCFAllocatorDefault, kNilOptions));
+    IOObjectRelease(media);
+    return [name isKindOfClass:[NSString class]] ? name : nil;
+}
+
+// Totals the bytes read and written by every disk, or only by the disk named device ("All" or nil means every disk).
+void getDISKcounters(io_iterator_t drivelist, NSString *device, io_stats *i_dsk, io_stats *o_dsk)
 {
+    BOOL allDisks = device.length == 0 || [device isEqualToString:@"All"];
     io_registry_entry_t	drive      	= 0;  /* needs release */
     UInt64         	totalReadBytes  = 0;
     UInt64         	totalWriteBytes = 0;
     
     while ((drive = IOIteratorNext(drivelist))) {
+        if (!allDisks && ![bsdNameOfDriver(drive) isEqualToString:device]) {
+            IOObjectRelease(drive);
+            continue;
+        }
         CFNumberRef number            = 0;  /* don't release */
         CFTypeRef statisticsRaw       = 0;  /* needs release */
         UInt64 value                  = 0;

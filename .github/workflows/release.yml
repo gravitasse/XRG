@@ -1,0 +1,90 @@
+# Builds a universal (Apple silicon + Intel), ad-hoc-signed XRG.app and attaches it to a GitHub
+# Release whenever a version tag such as v3.3.0 is pushed.  The tag sets the app's version, which is
+# what XRG's "Check for Updates…" compares against.
+#
+# Run it by hand from the Actions tab (workflow_dispatch) to get the zip as a build artifact
+# without publishing anything.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the version
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="0.0.${GITHUB_RUN_NUMBER}"    # a numeric version, as macOS expects
+          fi
+          case "$version" in
+            [0-9]*) ;;
+            *) echo "Tag ${GITHUB_REF_NAME} doesn't look like v<major>.<minor>.<patch>" >&2; exit 1 ;;
+          esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Unit tests
+        run: Tests/run-tests.sh
+
+      - name: Build universal XRG.app
+        run: |
+          xcodebuild -project XRG.xcodeproj -scheme XRG -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            MARKETING_VERSION="${{ steps.version.outputs.version }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.version.outputs.version }}" \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
+            build | tee build.log
+          if grep -E 'warning:' build.log | grep -v 'xcodebuild: WARNING'; then
+            echo "The build has warnings." >&2
+            exit 1
+          fi
+
+      - name: Check and package
+        run: |
+          app=build/Build/Products/Release/XRG.app
+          lipo -archs "$app/Contents/MacOS/XRG" | grep -q arm64
+          lipo -archs "$app/Contents/MacOS/XRG" | grep -q x86_64
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist"
+          codesign --verify --deep "$app"
+          ditto -c -k --keepParent "$app" "XRG-${{ steps.version.outputs.version }}.zip"
+          shasum -a 256 "XRG-${{ steps.version.outputs.version }}.zip" | tee "XRG-${{ steps.version.outputs.version }}.zip.sha256"
+
+      - name: Keep the zip as a build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XRG-${{ steps.version.outputs.version }}
+          path: |
+            XRG-${{ steps.version.outputs.version }}.zip
+            XRG-${{ steps.version.outputs.version }}.zip.sha256
+
+      - name: Attach to the GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # gh puts these notes above the generated list of changes.
+          cat > install-notes.md <<'EOF'
+          **Installing:** unzip and move XRG.app to Applications. This build is ad-hoc signed (not
+          notarized), so the first time, right-click XRG.app and choose **Open**, then **Open** again.
+          EOF
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "XRG-$VERSION.zip" "XRG-$VERSION.zip.sha256" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "XRG-$VERSION.zip" "XRG-$VERSION.zip.sha256" \
+              --title "XRG $VERSION" --generate-notes --notes-file install-notes.md
+          fi

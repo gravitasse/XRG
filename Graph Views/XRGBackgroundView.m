@@ -25,15 +25,60 @@
 //
 
 #import "XRGBackgroundView.h"
+#import "XRGUpdateChecker.h"
+#import "XRGCompat.h"
+#import "XRGThemes.h"
+#import "definitions.h"
 #import "XRGGraphWindow.h"
 #import "XRGGenericView.h"
+#import "XRGModule.h"
+#import "XRGModuleManager.h"
 #import "XRGAppDelegate.h"
 #import "XRGPrefController.h"
 #import <sys/sysctl.h>
+#import <mach/mach.h>
 
-@implementation XRGBackgroundView
+// CPU use since the previous call, 0–1, for the minimized window's summary.  -1 until there are two samples.
+static double XRGSummaryCPUFraction(void) {
+    static host_cpu_load_info_data_t previous;
+    static BOOL havePrevious = NO;
+    host_cpu_load_info_data_t load;
+    mach_msg_type_number_t count = HOST_CPU_LOAD_INFO_COUNT;
+    if (host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, (host_info_t)&load, &count) != KERN_SUCCESS) return -1;
+
+    double fraction = -1;
+    if (havePrevious) {
+        uint32_t busy = (load.cpu_ticks[CPU_STATE_USER] - previous.cpu_ticks[CPU_STATE_USER]) +
+                        (load.cpu_ticks[CPU_STATE_SYSTEM] - previous.cpu_ticks[CPU_STATE_SYSTEM]) +
+                        (load.cpu_ticks[CPU_STATE_NICE] - previous.cpu_ticks[CPU_STATE_NICE]);
+        uint32_t idle = load.cpu_ticks[CPU_STATE_IDLE] - previous.cpu_ticks[CPU_STATE_IDLE];
+        if (busy + idle > 0) fraction = (double)busy / (double)(busy + idle);
+    }
+    previous = load;
+    havePrevious = YES;
+    return fraction;
+}
+
+// Memory in use (app + wired + compressed, as Activity Monitor counts it), 0–1, or -1.
+static double XRGSummaryMemoryFraction(void) {
+    vm_statistics64_data_t vm;
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm, &count) != KERN_SUCCESS) return -1;
+    UInt64 total = NSProcessInfo.processInfo.physicalMemory;
+    if (total == 0) return -1;
+    UInt64 appPages = vm.internal_page_count > vm.purgeable_count ? vm.internal_page_count - vm.purgeable_count : 0;
+    UInt64 used = (appPages + vm.wire_count + vm.compressor_page_count) * (UInt64)vm_kernel_page_size;
+    return MIN(1.0, (double)used / (double)total);
+}
+
+@implementation XRGBackgroundView {
+    double lastSummaryCPU;
+    double lastSummaryMemory;
+}
 
 - (void)awakeFromNib {
+    lastSummaryCPU = -1;
+    lastSummaryMemory = -1;
     [super awakeFromNib];
     
     parentWindow = (XRGGraphWindow *)[self window]; 
@@ -55,7 +100,7 @@
     self.clickedMinimized = NO;
     lastWidth = [self frame].size.width;
     
-    [self registerForDraggedTypes:@[NSFilenamesPboardType]];
+    [self registerForDraggedTypes:@[NSPasteboardTypeFileURL]];
     
     [parentWindow setBackgroundView: self];
 }
@@ -149,7 +194,11 @@
     [gc setShouldAntialias:YES];
 
     NSString *title = [appSettings windowTitle];
-    if (!title || [title isEqualToString:@""]) {
+    NSString *summary = ([parentWindow minimized] && [appSettings showSummary]) ? [self summaryString] : nil;
+    if (summary) {
+        [summary drawInRect:titleRect withAttributes:[appSettings alignCenterAttributes]];
+    }
+    else if (!title || [title isEqualToString:@""]) {
 		[self.hostname drawInRect:titleRect withAttributes:[appSettings alignCenterAttributes]];
     }
     else {
@@ -157,6 +206,26 @@
     }
     
     [gc setShouldAntialias:YES];
+}
+
+// "CPU 23%  Mem 61%": what the title bar shows while the window is minimized, if Show Summary
+// Statistics is on.  It falls back to the title until there is a reading.
+// Readings are taken on the graph timer (updateSummary), so the CPU figure covers a whole interval.
+- (void)updateSummary {
+    double cpu = XRGSummaryCPUFraction();
+    if (cpu >= 0) lastSummaryCPU = cpu;
+    lastSummaryMemory = XRGSummaryMemoryFraction();
+    [self setNeedsDisplay:YES];
+}
+
+- (NSString *)summaryString {
+    double memory = lastSummaryMemory;
+    if (lastSummaryCPU < 0 || memory < 0) return nil;
+
+    NSString *full = [NSString stringWithFormat:@"CPU %.0f%%  Mem %.0f%%", lastSummaryCPU * 100, memory * 100];
+    CGFloat available = [parentWindow minimized] ? [self bounds].size.width - 2 * [parentWindow borderWidth] : CGFLOAT_MAX;
+    if ([full sizeWithAttributes:[appSettings alignCenterAttributes]].width <= available) return full;
+    return [NSString stringWithFormat:@"%.0f%% %.0f%%", lastSummaryCPU * 100, memory * 100];
 }
 
 - (void)getHostname {
@@ -197,7 +266,8 @@
 }
 
 - (void)mouseDownAction:(NSEvent *)theEvent { 
-    if ([appSettings windowLevel] == kCGDesktopWindowLevel) [NSApp preventWindowOrdering];
+    // A Background-level window stays behind other windows when clicked.
+    if ([appSettings windowLevel] == -1) [NSApp preventWindowOrdering];
  	NSInteger originalWindowLevel = [parentWindow level];
 	viewPointClicked = [self convertPoint:[theEvent locationInWindow] fromView:nil];
 
@@ -287,17 +357,7 @@
     
     // Put the window level back where it was.
     if ([appSettings foregroundWhenExpanding]) {
-        if ([appSettings windowLevel] == 0)
-        {
-            [parentWindow setLevel:NSNormalWindowLevel];
-        }
-        else if ([appSettings windowLevel] == 1)
-        {
-            [parentWindow setLevel:NSFloatingWindowLevel];
-        }
-        else {
-            [parentWindow setLevel:kCGDesktopWindowLevel];
-        }
+        [parentWindow setWindowLevelHelper:[appSettings windowLevel]];
     }
 	
 	// Save in the preferences.
@@ -336,7 +396,7 @@
         [parentWindow setMinSize:[moduleManager getMinSize]];
     }
         
-    if ([appSettings foregroundWhenExpanding] && [appSettings autoExpandGraph]) 
+    if ([appSettings foregroundWhenExpanding])
         [parentWindow setLevel:NSFloatingWindowLevel];
 
     // Finally, resize the window.
@@ -357,39 +417,184 @@
 }
 
 - (NSMenu *)menuForEvent:(NSEvent *)theEvent {
-    NSMenu *myMenu = [[NSMenu alloc] initWithTitle:@"Background View"];
-    NSMenuItem *tMI;
+    NSMenu *myMenu = [[NSMenu alloc] initWithTitle:@"XRG"];
 
-    tMI = [[NSMenuItem alloc] initWithTitle:@"About XRG" action:@selector(openAboutBox:) keyEquivalent:@""];
-    [myMenu addItem:tMI];
-
-    tMI = [[NSMenuItem alloc] initWithTitle:@"Preferences..." action:@selector(openPreferences:) keyEquivalent:@""];
-    [myMenu addItem:tMI];
-
-    tMI = [[NSMenuItem alloc] initWithTitle:@"XRG Help" action:@selector(openHelp:) keyEquivalent:@""];
-    [myMenu addItem:tMI];
-    
+    [myMenu addItemWithTitle:@"About XRG" action:@selector(openAboutBox:) keyEquivalent:@""];
+    [myMenu addItemWithTitle:@"Check for Updates…" action:@selector(checkForUpdates:) keyEquivalent:@""];
+    [myMenu addItemWithTitle:@"XRG Help" action:@selector(openHelp:) keyEquivalent:@""];
     [myMenu addItem:[NSMenuItem separatorItem]];
 
     if (uiIsHidden) {
-        tMI = [[NSMenuItem alloc] initWithTitle:@"Show XRG Dock Icon" action:@selector(showUI:) keyEquivalent:@""];
-        [myMenu addItem:tMI];
+        [myMenu addItemWithTitle:@"Show XRG Dock Icon" action:@selector(showUI:) keyEquivalent:@""];
     }
     else {
-        tMI = [[NSMenuItem alloc] initWithTitle:@"Hide XRG Dock Icon (After Restart)" action:@selector(hideUI:) keyEquivalent:@""];
-        [myMenu addItem:tMI];
+        [myMenu addItemWithTitle:@"Hide XRG Dock Icon (After Restart)" action:@selector(hideUI:) keyEquivalent:@""];
+    }
+    [myMenu addItem:[NSMenuItem separatorItem]];
+
+    [self addCommonItemsToMenu:myMenu];
+    [XRGBackgroundView setTarget:self forUntargetedItemsInMenu:myMenu];
+    return myMenu;
+}
+
++ (void)setTarget:(id)target forUntargetedItemsInMenu:(NSMenu *)menu {
+    for (NSMenuItem *item in menu.itemArray) {
+        if (item.action && !item.target && [target respondsToSelector:item.action]) {
+            item.target = target;
+        }
+        if (item.submenu) {
+            [self setTarget:target forUntargetedItemsInMenu:item.submenu];
+        }
+    }
+}
+
+- (void)addCommonItemsToMenu:(NSMenu *)menu {
+    [self addAppearanceItemsToMenu:menu];
+    [self addLayoutItemsToMenu:menu];
+
+    [menu addItem:[NSMenuItem separatorItem]];
+
+    NSMenuItem *prefs = [[NSMenuItem alloc] initWithTitle:@"Preferences..." action:@selector(openPreferences:) keyEquivalent:@""];
+    prefs.target = self;
+    [menu addItem:prefs];
+
+    NSMenuItem *quit = [[NSMenuItem alloc] initWithTitle:@"Quit XRG" action:@selector(quit:) keyEquivalent:@""];
+    quit.target = self;
+    [menu addItem:quit];
+}
+
+- (void)addLayoutItemsToMenu:(NSMenu *)menu {
+    NSMenu *layoutMenu = [[NSMenu alloc] initWithTitle:@"Layout"];
+    BOOL vertical = [[parentWindow moduleManager] graphOrientationVertical];
+
+    NSMenuItem *verticalItem = [[NSMenuItem alloc] initWithTitle:@"Vertical (Stacked)" action:@selector(setVerticalLayout:) keyEquivalent:@""];
+    verticalItem.target = self;
+    verticalItem.state = vertical ? NSControlStateValueOn : NSControlStateValueOff;
+    [layoutMenu addItem:verticalItem];
+
+    NSMenuItem *horizontalItem = [[NSMenuItem alloc] initWithTitle:@"Horizontal (Side by Side)" action:@selector(setHorizontalLayout:) keyEquivalent:@""];
+    horizontalItem.target = self;
+    horizontalItem.state = vertical ? NSControlStateValueOff : NSControlStateValueOn;
+    [layoutMenu addItem:horizontalItem];
+
+    [layoutMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *header = [[NSMenuItem alloc] initWithTitle:@"Show Graphs" action:nil keyEquivalent:@""];
+    header.enabled = NO;
+    [layoutMenu addItem:header];
+
+    NSDictionary<NSString *, NSString *> *keys = [XRGGraphWindow moduleDisplayDefaultsKeys];
+    NSArray<XRGModule *> *modules = [[[parentWindow moduleManager] moduleList] sortedArrayUsingComparator:^NSComparisonResult(XRGModule *m1, XRGModule *m2) {
+        return [@(m1.displayOrder) compare:@(m2.displayOrder)];
+    }];
+    for (XRGModule *module in modules) {
+        if (module.isEmptyModule || keys[module.name] == nil) continue;
+
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:module.name action:@selector(toggleModuleFromMenu:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = module.name;
+        item.state = module.isDisplayed ? NSControlStateValueOn : NSControlStateValueOff;
+        item.indentationLevel = 1;
+        [layoutMenu addItem:item];
     }
 
-    [myMenu addItem:[NSMenuItem separatorItem]];
-    
-    tMI = [[NSMenuItem alloc] initWithTitle:@"Quit XRG" action:@selector(quit:) keyEquivalent:@""];
-    [myMenu addItem:tMI];
-    
-    return myMenu;
+    [layoutMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *equalize = [[NSMenuItem alloc] initWithTitle:@"Equalize Graph Sizes" action:@selector(equalizeModuleSizes:) keyEquivalent:@""];
+    equalize.target = self;
+    [layoutMenu addItem:equalize];
+
+    NSMenuItem *layoutItem = [[NSMenuItem alloc] initWithTitle:@"Layout" action:nil keyEquivalent:@""];
+    layoutItem.submenu = layoutMenu;
+    [menu addItem:layoutItem];
+}
+
+- (void)setVerticalLayout:(id)sender {
+    [parentWindow setGraphOrientationVerticalTo:YES];
+}
+
+- (void)setHorizontalLayout:(id)sender {
+    [parentWindow setGraphOrientationVerticalTo:NO];
+}
+
+- (void)toggleModuleFromMenu:(NSMenuItem *)sender {
+    if (![sender.representedObject isKindOfClass:[NSString class]]) return;
+    [parentWindow setModuleNamed:sender.representedObject displayed:(sender.state != NSControlStateValueOn)];
+}
+
+- (void)equalizeModuleSizes:(id)sender {
+    [parentWindow resetModuleSizes];
+}
+
+- (void)addAppearanceItemsToMenu:(NSMenu *)menu {
+    NSMenu *modeMenu = [[NSMenu alloc] initWithTitle:@"Appearance"];
+    NSArray *modes = @[@[@"Match System", @(XRGAppearanceModeSystem)], @[@"Light", @(XRGAppearanceModeLight)], @[@"Dark", @(XRGAppearanceModeDark)]];
+    for (NSArray *mode in modes) {
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:mode[0] action:@selector(setAppearanceModeFromMenu:) keyEquivalent:@""];
+        item.target = self;
+        item.tag = [mode[1] integerValue];
+        item.state = (parentWindow.appearanceMode == item.tag) ? NSControlStateValueOn : NSControlStateValueOff;
+        [modeMenu addItem:item];
+    }
+    NSMenuItem *modeItem = [[NSMenuItem alloc] initWithTitle:@"Appearance" action:nil keyEquivalent:@""];
+    modeItem.submenu = modeMenu;
+    [menu addItem:modeItem];
+
+    NSString *currentTheme = [[NSUserDefaults standardUserDefaults] stringForKey:XRG_themeName];
+
+    NSMenu *themeMenu = [[NSMenu alloc] initWithTitle:@"Theme"];
+    for (NSString *themeName in [XRGThemes themeNames]) {
+        NSMenuItem *themeItem = [[NSMenuItem alloc] initWithTitle:themeName action:@selector(applyThemeFromMenu:) keyEquivalent:@""];
+        themeItem.target = self;
+        themeItem.representedObject = themeName;
+        themeItem.state = [themeName isEqualToString:currentTheme] ? NSControlStateValueOn : NSControlStateValueOff;
+        [themeMenu addItem:themeItem];
+    }
+    [themeMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *customize = [[NSMenuItem alloc] initWithTitle:@"Customize Colors..." action:@selector(openAppearancePreferences:) keyEquivalent:@""];
+    customize.target = self;
+    [themeMenu addItem:customize];
+
+    NSMenuItem *themeItem = [[NSMenuItem alloc] initWithTitle:@"Theme" action:nil keyEquivalent:@""];
+    themeItem.submenu = themeMenu;
+    [menu addItem:themeItem];
+
+    NSMenuItem *modern = [[NSMenuItem alloc] initWithTitle:@"Modern Graph Style" action:@selector(toggleModernGraphs:) keyEquivalent:@""];
+    modern.target = self;
+    modern.state = [appSettings modernGraphs] ? NSControlStateValueOn : NSControlStateValueOff;
+    [menu addItem:modern];
+
+    NSMenuItem *meter = [[NSMenuItem alloc] initWithTitle:@"Show Menu Bar Meter" action:@selector(toggleMenuBarMeter:) keyEquivalent:@""];
+    meter.target = self;
+    meter.state = [appSettings showMenuBarMeter] ? NSControlStateValueOn : NSControlStateValueOff;
+    [menu addItem:meter];
+}
+
+- (void)setAppearanceModeFromMenu:(NSMenuItem *)sender {
+    [parentWindow setAppearanceMode:(XRGAppearanceMode)sender.tag];
+}
+
+- (void)applyThemeFromMenu:(NSMenuItem *)sender {
+    if (![sender.representedObject isKindOfClass:[NSString class]]) return;
+    [parentWindow applyThemeNamed:sender.representedObject];
+}
+
+- (void)toggleModernGraphs:(NSMenuItem *)sender {
+    [parentWindow setModernGraphs:![appSettings modernGraphs]];
+}
+
+- (void)toggleMenuBarMeter:(NSMenuItem *)sender {
+    [parentWindow setShowMenuBarMeter:![appSettings showMenuBarMeter]];
+}
+
+- (void)openAppearancePreferences:(id)sender {
+    [[parentWindow controller] showPrefsWithPanel:@"Appearance"];
 }
 
 - (void)openAboutBox:(NSEvent *)theEvent {
     [[NSApplication sharedApplication] orderFrontStandardAboutPanel:self];
+}
+
+- (void)checkForUpdates:(id)sender {
+    [[XRGUpdateChecker sharedChecker] checkNow];
 }
 
 - (void)openHelp:(NSEvent *)theEvent {
@@ -405,7 +610,10 @@
     
     [[NSUserDefaults standardUserDefaults] setBool:uiIsHidden forKey:XRG_isDockIconHidden];
     
-    NSRunInformationalAlertPanel(@"Hiding the XRG Dock Icon", @"Please re-launch XRG for changes to take effect.", @"OK", nil, nil);
+    NSString *message = [appSettings showMenuBarMeter]
+        ? @"Please re-launch XRG for changes to take effect.  You can reach XRG from its menu bar meter."
+        : @"Please re-launch XRG for changes to take effect.  Tip: turn on Show Menu Bar Meter so XRG stays one click away.";
+    [XRGCompat showAlertWithTitle:@"Hiding the XRG Dock Icon" message:message];
 }
 
 - (void)showUI:(NSEvent *)theEvent {
@@ -420,66 +628,32 @@
 } 
 
 - (NSDragOperation)draggingEntered:(id <NSDraggingInfo>)sender {
-    NSPasteboard *pasteBoard;
-    NSDragOperation sourceDragMask;
+    if (!([sender draggingSourceOperationMask] & NSDragOperationCopy)) return NSDragOperationNone;
 
-    sourceDragMask = [sender draggingSourceOperationMask];
-    pasteBoard = [sender draggingPasteboard];
-
-    if ( [[pasteBoard types] containsObject:NSFilenamesPboardType] ) {
-        if (sourceDragMask & NSDragOperationCopy) {
-            NSArray *files = [pasteBoard propertyListForType:NSFilenamesPboardType];
-            if ([files count] == 1 && [files[0] hasSuffix:@".xtf"]) {
-                return NSDragOperationCopy;
-            }
-            else {
-                return NSDragOperationNone;
-            }
-        }
+    NSArray<NSURL *> *urls = [[sender draggingPasteboard] readObjectsForClasses:@[[NSURL class]] options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}];
+    if (urls.count == 1 && [urls[0].pathExtension isEqualToString:@"xtf"]) {
+        return NSDragOperationCopy;
     }
+
     return NSDragOperationNone;
-}    
+}
 
 - (BOOL)performDragOperation:(id <NSDraggingInfo>)sender {
-    NSPasteboard *pasteBoard = [sender draggingPasteboard];
-    
-    if ([[pasteBoard types] containsObject:NSFilenamesPboardType]) {
-        NSArray *files = [pasteBoard propertyListForType:NSFilenamesPboardType];
-        
-        // Check the same conditions as in draggingEntered:
-        if ([files count] == 1 && [files[0] hasSuffix:@".xtf"]) {
-            NSString *path;
-            NSData *themeData;
-            NSString *error;        
-            NSPropertyListFormat format;
-            NSDictionary *themeDictionary;
-            
-            /* if successful, open file under designated name */
-            path = files[0];
+    NSArray<NSURL *> *urls = [[sender draggingPasteboard] readObjectsForClasses:@[[NSURL class]] options:@{NSPasteboardURLReadingFileURLsOnlyKey: @YES}];
 
-            themeData = [NSData dataWithContentsOfFile:path];
-            
-            if ([themeData length] == 0) {
-                NSRunInformationalAlertPanel(@"Error", @"The theme file dragged is not a valid theme file.", @"OK", nil, nil);
-            }
+    // Check the same conditions as in draggingEntered:
+    if (urls.count != 1 || ![urls[0].pathExtension isEqualToString:@"xtf"]) return NO;
 
-            themeDictionary = [NSPropertyListSerialization propertyListFromData:themeData
-                                                               mutabilityOption:NSPropertyListImmutable
-                                                                         format:&format
-                                                               errorDescription:&error];
-                                                               
-            if (!themeDictionary) {
-                NSRunInformationalAlertPanel(@"Error", @"The theme file dragged is not a valid theme file.", @"OK", nil, nil);
-				NSLog(@"%@", error);
-            }
-            else {
-				[appSettings readXTFDictionary:themeDictionary];                
-                [self setNeedsDisplay:YES];
-            }
-        }
+    NSDictionary *themeDictionary = [XRGCompat dictionaryFromPropertyListData:[NSData dataWithContentsOfURL:urls[0]]];
+    if (!themeDictionary) {
+        [XRGCompat showAlertWithTitle:@"Error" message:@"The theme file dragged is not a valid theme file."];
+        return NO;
     }
-    	
-	[[(XRGAppDelegate *)[NSApp delegate] prefController] setUpColorPanel];
+
+    if (![appSettings readXTFDictionary:themeDictionary]) return NO;
+
+    [parentWindow themeDidChange];
+    [[(XRGAppDelegate *)[NSApp delegate] prefController] setUpColorPanel];
 
     return YES;
 }

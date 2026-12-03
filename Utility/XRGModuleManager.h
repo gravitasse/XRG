@@ -62,7 +62,18 @@
 - (void)graphUpdate;
 - (void)fastUpdate;
 
-- (float) resizeModuleNumber:(int)index byDelta:(float)delta;
-- (NSArray *) resizeRects;
+#pragma mark Layout
+
+/// The draggable gaps between adjacent displayed modules, in window (content view) coordinates,
+/// in display order: separator i sits between displayed module i and i + 1.
+- (NSArray<NSValue *> *)separatorRects;
+
+/// Moves separator `index` by `delta` points along the stacking direction.  A positive delta makes
+/// the module before the separator (the upper one, or the left one when horizontal) bigger.
+/// Sizes are clamped to each module's minimum, and the new proportions are saved.
+- (void)moveSeparatorAtIndex:(NSInteger)index byDelta:(CGFloat)delta;
+
+/// Gives every displayed module an equal share again.
+- (void)resetModuleSizes;
 
 @end

@@ -276,13 +276,16 @@
     tMI = [[NSMenuItem alloc] initWithTitle:@"Open Network System Preferences..." action:@selector(openNetworkSystemPreferences:) keyEquivalent:@""];
     [myMenu addItem:tMI];
     
-    tMI = [[NSMenuItem alloc] initWithTitle:@"Open Network Utility..." action:@selector(openNetworkUtility:) keyEquivalent:@""];
-    [myMenu addItem:tMI];
+    // Network Utility was removed from macOS in Big Sur; only offer it where it still exists.
+    if ([[NSWorkspace sharedWorkspace] URLForApplicationWithBundleIdentifier:@"com.apple.NetworkUtility"]) {
+        tMI = [[NSMenuItem alloc] initWithTitle:@"Open Network Utility..." action:@selector(openNetworkUtility:) keyEquivalent:@""];
+        [myMenu addItem:tMI];
+    }
     
     tMI = [[NSMenuItem alloc] initWithTitle:@"Open XRG Network Preferences..." action:@selector(openNetworkPreferences:) keyEquivalent:@""];
     [myMenu addItem:tMI];
     
-    return myMenu;
+    return [self finishContextMenu:myMenu];
 }
 
 - (void)emptyEvent:(NSEvent *)theEvent {

@@ -38,6 +38,14 @@
 #import "XRGSettings.h"
 #import "XRGModuleManager.h"
 
+@class XRGStatusItemController;
+
+typedef NS_ENUM(NSInteger, XRGAppearanceMode) {
+    XRGAppearanceModeSystem = 0,
+    XRGAppearanceModeLight  = 1,
+    XRGAppearanceModeDark   = 2,
+};
+
 @interface XRGGraphWindow : NSWindow
 
 @property int borderWidth;
@@ -57,7 +65,23 @@
 @property IBOutlet id preferenceWindow;
 @property IBOutlet XRGAppDelegate *controller;
     
-@property XRGURL *xrgCheckURL;
+
+/// The menu bar meter, while it is shown.
+@property XRGStatusItemController *statusItemController;
+/// Which palette is showing (nil until the first one is applied).
+@property (nonatomic) NSNumber *appliedPaletteIsDark;
+
+/// Redraws the window, every module and the menu bar meter after the colors changed.
+- (void)themeDidChange;
+
+/// Applies one of the built-in themes (see XRGThemes) and saves it to the preferences.
+- (BOOL)applyThemeNamed:(NSString *)themeName;
+
+/// Turns the modern graph style (gradients and glow) on or off, and saves the choice.
+- (void)setModernGraphs:(BOOL)enabled;
+
+/// Shows or hides the menu bar meter, and saves the choice.
+- (void)setShowMenuBarMeter:(BOOL)show;
 
 @property XRGSettings *appSettings;
 @property XRGModuleManager *moduleManager;
@@ -77,6 +101,26 @@
 @property NSPoint originAtDragStart;
 @property NSPoint dragStart;
 
+/// Module name -> the user defaults key that says whether it is shown.
++ (NSDictionary<NSString *, NSString *> *)moduleDisplayDefaultsKeys;
+
+/// Shows or hides one module ("CPU", "GPU", "Memory", "Battery", "Temperature", "Network", "Disk",
+/// "Weather" or "Stock"), relays out the window and saves the choice.
+- (void)setModuleNamed:(NSString *)name displayed:(BOOL)displayed;
+
+/// Light or dark: follow macOS, or always use one.  Built-in themes switch to their light or dark
+/// palette, and custom colors are kept separately for light and dark mode.
+@property (nonatomic, readonly) XRGAppearanceMode appearanceMode;
+- (void)setAppearanceMode:(XRGAppearanceMode)mode;
+/// Whether XRG is currently showing its dark palette.
+- (BOOL)isDarkAppearance;
+
+/// Switches between vertical and horizontal layout and saves the choice.
+- (void)setGraphOrientationVerticalTo:(BOOL)vertical;
+
+/// Gives every displayed module an equal share of the window again.
+- (void)resetModuleSizes;
+
 // Initialization
 + (void)initialize;
 + (NSMutableDictionary*)getDefaultPrefs;
@@ -84,7 +128,6 @@
 - (bool)systemJustWokeUp;
 - (void)setSystemJustWokeUp:(bool)yesNo;
 - (void)checkServerForUpdates;
-- (void)checkServerForUpdatesPostProcess;
 - (bool)isVersion:(NSString *)latestVersion laterThanVersion:(NSString *)currentVersion;
 - (XRGSettings *)appSettings;
 - (XRGModuleManager *)moduleManager;
@@ -139,14 +182,15 @@
 - (IBAction)setMemoryCheckbox:(id)sender;
 
 - (IBAction)setTempUnits:(id)sender;
-- (IBAction)setTempFG1Location:(NSMenuItem *)sender;
-- (IBAction)setTempFG2Location:(NSMenuItem *)sender;
-- (IBAction)setTempFG3Location:(NSMenuItem *)sender;
+- (IBAction)setTempFG1Location:(id)sender;
+- (IBAction)setTempFG2Location:(id)sender;
+- (IBAction)setTempFG3Location:(id)sender;
 
 - (IBAction)setNetGraphMode:(id)sender;
 - (IBAction)setNetworkInterface:(id)sender;
 
 - (IBAction)setDiskGraphMode:(id)sender;
+- (IBAction)setDiskDevice:(id)sender;
 
 - (IBAction)setICAO:(id)sender;
 - (IBAction)setSecondaryWeatherGraph:(id)sender;

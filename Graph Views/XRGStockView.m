@@ -490,7 +490,7 @@
     tMI = [[NSMenuItem alloc] initWithTitle:@"Open XRG Stock Preferences..." action:@selector(openStockPreferences:) keyEquivalent:@""];
     [myMenu addItem:tMI];
     
-    return myMenu;
+    return [self finishContextMenu:myMenu];
 }
 
 - (void)emptyEvent:(NSEvent *)theEvent {
