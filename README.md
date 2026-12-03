@@ -68,8 +68,8 @@ What's new in 3.3
   or hides individual graphs.
 - Drag anywhere inside the window to move it. Double-click the title to collapse it.
 - On macOS 15 and later, **Window → Fill**, **Center** and every **Window → Move & Resize** item
-  (halves, quarters, Arrange, Return to Previous Size) work on the XRG window, as do the matching
-  keyboard shortcuts. They're unavailable while the window is collapsed to its title.
+  (halves, quarters, Arrange, Return to Previous Size) work on the XRG window. They're unavailable
+  while the window is collapsed to its title.
 - XRG reopens where you left it, including on a second display. If that display isn't connected, the
   window comes back on the main screen instead of off screen.
 
