@@ -11,6 +11,7 @@
 		271FA60F15AC79A100E16233 /* Online Help in Resources */ = {isa = PBXBuildFile; fileRef = 271FA60E15AC79A100E16233 /* Online Help */; };
 		273ECE6A15740DE700E65D82 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 273ECE6915740DE700E65D82 /* Cocoa.framework */; };
 		273ECEFA15740EAF00E65D82 /* XRGAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 273ECE8D15740EAF00E65D82 /* XRGAppDelegate.m */; };
+		0F29442AB3B6DFEDFB69ADB4 /* XRGUpdateChecker.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D6C1B98AD8D15D13DC8357F /* XRGUpdateChecker.m */; };
 		273ECEFB15740EAF00E65D82 /* XRGPrefController.m in Sources */ = {isa = PBXBuildFile; fileRef = 273ECE8F15740EAF00E65D82 /* XRGPrefController.m */; };
 		273ECEFD15740EAF00E65D82 /* XRGGraphWindow.m in Sources */ = {isa = PBXBuildFile; fileRef = 273ECE9315740EAF00E65D82 /* XRGGraphWindow.m */; };
 		273ECEFF15740EAF00E65D82 /* XRGCPUMiner.m in Sources */ = {isa = PBXBuildFile; fileRef = 273ECE9815740EAF00E65D82 /* XRGCPUMiner.m */; };
@@ -82,6 +83,8 @@
 		273ECE6E15740DE700E65D82 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		273ECE8C15740EAF00E65D82 /* XRGAppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGAppDelegate.h; sourceTree = "<group>"; };
 		273ECE8D15740EAF00E65D82 /* XRGAppDelegate.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGAppDelegate.m; sourceTree = "<group>"; };
+		026551E0DFDC18FE1705E17F /* XRGUpdateChecker.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGUpdateChecker.h; sourceTree = "<group>"; };
+		5D6C1B98AD8D15D13DC8357F /* XRGUpdateChecker.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGUpdateChecker.m; sourceTree = "<group>"; };
 		273ECE8E15740EAF00E65D82 /* XRGPrefController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGPrefController.h; sourceTree = "<group>"; };
 		273ECE8F15740EAF00E65D82 /* XRGPrefController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGPrefController.m; sourceTree = "<group>"; };
 		273ECE9215740EAF00E65D82 /* XRGGraphWindow.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGGraphWindow.h; sourceTree = "<group>"; };
@@ -264,6 +267,8 @@
 			children = (
 				273ECE8C15740EAF00E65D82 /* XRGAppDelegate.h */,
 				273ECE8D15740EAF00E65D82 /* XRGAppDelegate.m */,
+				026551E0DFDC18FE1705E17F /* XRGUpdateChecker.h */,
+				5D6C1B98AD8D15D13DC8357F /* XRGUpdateChecker.m */,
 				217B840CFEB266E8C703ABF3 /* XRGStatusItemController.h */,
 				FBEAD0B9AB6C5B2FBE2B5C1C /* XRGStatusItemController.m */,
 				273ECE8E15740EAF00E65D82 /* XRGPrefController.h */,
@@ -505,6 +510,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				273ECEFA15740EAF00E65D82 /* XRGAppDelegate.m in Sources */,
+				0F29442AB3B6DFEDFB69ADB4 /* XRGUpdateChecker.m in Sources */,
 				273ECEFB15740EAF00E65D82 /* XRGPrefController.m in Sources */,
 				27AB7CFE2558F031002F6773 /* XRGSensorViewController.m in Sources */,
 				273ECEFD15740EAF00E65D82 /* XRGGraphWindow.m in Sources */,

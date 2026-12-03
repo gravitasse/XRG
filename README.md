@@ -40,6 +40,14 @@ What's new in this rework
   (side by side) or to show and hide individual graphs.
 - Drag anywhere inside the window to move it. Double-click the title to collapse it.
 
+**Check for Updates**
+- **Check for Updates…** is in the XRG menu, the right-click menu and the menu bar meter's menu.
+  It looks at this project's GitHub Releases (gravitasse/XRG) and shows what's new, with
+  **Download**, **Skip This Version** and **Later**.
+- XRG also checks by itself at most once a day, if "Check for updates" is on in Preferences →
+  General. Automatic checks stay quiet unless there's a version you haven't skipped.
+- Earlier versions checked the original XRG website. This version only talks to GitHub.
+
 **Fixes**
 - Right-click menus now work on every graph. Their items used to have no target, so most of them
   did nothing unless the XRG window happened to be the key window. Every graph's menu now also has
@@ -73,6 +81,17 @@ Open `XRG.xcodeproj` in Xcode and build the `XRG` scheme, or from Terminal:
       CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= build
 
 The app is written to `build/Build/Products/Release/XRG.app`.
+
+Run the unit tests with `Tests/run-tests.sh`.
+
+Releasing
+---------
+
+Push a version tag, for example `git tag v3.3.0 && git push origin v3.3.0`. The Release workflow
+(`.github/workflows/release.yml`) runs the tests, builds a universal (Apple silicon + Intel)
+ad-hoc-signed `XRG.app` with the tag as its version, and attaches `XRG-3.3.0.zip` to a GitHub
+Release. That release is what "Check for Updates…" finds. The builds aren't notarized, so the first
+launch needs right-click → Open.
 
 Known limitation
 ----------------

@@ -25,6 +25,7 @@
 //
 
 #import "XRGAppDelegate.h"
+#import "XRGUpdateChecker.h"
 #import "XRGCompat.h"
 #import "XRGGraphWindow.h"
 
@@ -126,11 +127,36 @@
         [self openSensorWindow:self];
     }
 
+    [self addCheckForUpdatesToAppMenu];
+
+    // The automatic update check waits until XRG has settled in after launch.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [self.xrgGraphWindow checkServerForUpdates];
+    });
+
     // This is an ugly hack, but we were running into an issue where the menubar wouldn't be selectable at launch until switching to another app and back to XRG (issue exists as of macOS 10.15).  This will perform that programmatically, and switches to the Dock so the user doesn't notice any UI changes.
     [[[NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.dock"] firstObject] activateWithOptions:0];
     dispatch_async(dispatch_get_main_queue(), ^{
         [NSApp activateIgnoringOtherApps:YES];
     });
+}
+
+- (IBAction)checkForUpdates:(id)sender {
+    [[XRGUpdateChecker sharedChecker] checkNow];
+}
+
+// Adds "Check for Updates..." under "About XRG" in the app menu.
+- (void)addCheckForUpdatesToAppMenu {
+    NSMenu *appMenu = NSApp.mainMenu.itemArray.firstObject.submenu;
+    if (!appMenu || [appMenu indexOfItemWithTarget:self andAction:@selector(checkForUpdates:)] >= 0) return;
+
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Check for Updates…" action:@selector(checkForUpdates:) keyEquivalent:@""];
+    item.target = self;
+    NSInteger aboutIndex = -1;
+    for (NSInteger i = 0; i < appMenu.numberOfItems; i++) {
+        if ([[appMenu itemAtIndex:i].title hasPrefix:@"About"]) { aboutIndex = i; break; }
+    }
+    [appMenu insertItem:item atIndex:aboutIndex + 1];
 }
 
 // Cleanup when the application is quit by the user.

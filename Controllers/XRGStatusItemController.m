@@ -25,6 +25,7 @@
 //
 
 #import "XRGStatusItemController.h"
+#import "XRGUpdateChecker.h"
 #import "definitions.h"
 #import "XRGCompat.h"
 #import "XRGThemes.h"
@@ -284,6 +285,10 @@ static const CGFloat XRGStatusImageHeight = 16.0;
     item.target = self;
     [menu addItem:item];
 
+    item = [[NSMenuItem alloc] initWithTitle:@"Check for Updates…" action:@selector(checkForUpdates:) keyEquivalent:@""];
+    item.target = self;
+    [menu addItem:item];
+
     item = [[NSMenuItem alloc] initWithTitle:@"Preferences…" action:@selector(openPreferences:) keyEquivalent:@","];
     item.target = self;
     [menu addItem:item];
@@ -323,6 +328,10 @@ static const CGFloat XRGStatusImageHeight = 16.0;
         [background setClickedMinimized:NO];
         [background expandWindow];
     }
+}
+
+- (void)checkForUpdates:(id)sender {
+    [[XRGUpdateChecker sharedChecker] checkNow];
 }
 
 - (void)openPreferences:(id)sender {

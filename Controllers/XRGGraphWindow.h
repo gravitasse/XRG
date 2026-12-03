@@ -65,7 +65,6 @@ typedef NS_ENUM(NSInteger, XRGAppearanceMode) {
 @property IBOutlet id preferenceWindow;
 @property IBOutlet XRGAppDelegate *controller;
     
-@property XRGURL *xrgCheckURL;
 
 /// The menu bar meter, while it is shown.
 @property XRGStatusItemController *statusItemController;
@@ -129,7 +128,6 @@ typedef NS_ENUM(NSInteger, XRGAppearanceMode) {
 - (bool)systemJustWokeUp;
 - (void)setSystemJustWokeUp:(bool)yesNo;
 - (void)checkServerForUpdates;
-- (void)checkServerForUpdatesPostProcess;
 - (bool)isVersion:(NSString *)latestVersion laterThanVersion:(NSString *)currentVersion;
 - (XRGSettings *)appSettings;
 - (XRGModuleManager *)moduleManager;

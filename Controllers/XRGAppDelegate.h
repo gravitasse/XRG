@@ -46,4 +46,6 @@
 - (XRGSettings *)appSettings;
 - (XRGModuleManager *)moduleManager;
 
+- (IBAction)checkForUpdates:(id)sender;
+
 @end

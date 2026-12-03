@@ -25,6 +25,7 @@
 //
 
 #import "XRGGraphWindow.h"
+#import "XRGUpdateChecker.h"
 #import "XRGCompat.h"
 #import "XRGThemes.h"
 #import "XRGStatusItemController.h"
@@ -61,7 +62,6 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 		
 		// Initialize other status variables.
 		systemJustWokeUp = NO;
-		self.xrgCheckURL = nil;
 		
 		// Get the User Defaults object
 		NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];    
@@ -86,9 +86,6 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 		rls = IONotificationPortGetRunLoopSource(thePortRef);
 		CFRunLoopAddSource(CFRunLoopGetCurrent(), rls, kCFRunLoopDefaultMode);
 		
-		if ([self.appSettings checkForUpdates]) {
-			[self checkServerForUpdates];
-		}
 	}
 	
 	return self;
@@ -333,153 +330,13 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 }
 
 - (void)checkServerForUpdates {
-    self.xrgCheckURL = [[XRGURL alloc] init];
-    [self.xrgCheckURL setURLString:@"https://download.gauchosoft.com/xrg/latest_version.txt"];
-    [self.xrgCheckURL loadURLInBackground];
-}
-
-- (void)checkServerForUpdatesPostProcess {
-    if (self.xrgCheckURL == nil) return;
-    
-    if ([self.xrgCheckURL didErrorOccur]) {
-        self.xrgCheckURL = nil;
-    }
-    
-    if ([self.xrgCheckURL isDataReady]) {
-		NSString *myVersion = (NSString *)CFBundleGetValueForInfoDictionaryKey(CFBundleGetMainBundle(), CFSTR("CFBundleVersion"));
-		NSString *s = [[NSString alloc] initWithData:[self.xrgCheckURL getData] encoding:NSASCIIStringEncoding];
-        s = [s stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-		
-		if ([self isVersion:s laterThanVersion:myVersion]) {
-			NSString *mesg = [NSString stringWithFormat:@"XRG %@ is now available.  You are currently running XRG %@.  If you would like visit the XRG website to upgrade, click More Info.", s, myVersion];
-			
-            NSAlert *alert = [[NSAlert alloc] init];
-            alert.alertStyle = NSAlertStyleInformational;
-            alert.messageText = @"An XRG update is available";
-            alert.informativeText = mesg;
-            [alert addButtonWithTitle:@"More Info"];
-            [alert addButtonWithTitle:@"Disable Checking"];
-            [alert addButtonWithTitle:@"Not Yet"];
-
-            NSModalResponse buttonClicked = [alert runModal];
-            if (buttonClicked == NSAlertFirstButtonReturn) {            // More Info
-                [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:@"https://www.gauchosoft.com/xrg/"]];
-            }
-            else if (buttonClicked == NSAlertSecondButtonReturn) {      // Disable Checking
-                [self.appSettings setCheckForUpdates:NO];
-                [[NSUserDefaults standardUserDefaults] setObject:@"NO" forKey:XRG_checkForUpdates];
-            }
-            // Not Yet: nothing to do.
-        }
-        
-        self.xrgCheckURL = nil;
-    }
+    // Checks this fork's GitHub Releases (at most once a day, if enabled in Preferences).
+    [[XRGUpdateChecker sharedChecker] checkAutomaticallyIfDue];
 }
 
 - (bool)isVersion:(NSString *)latestVersion laterThanVersion:(NSString *)currentVersion {
-	if ([latestVersion isEqualToString:currentVersion]) {
-		return NO;
-	}
-	else {
-		//NSLog(@"Current Version: %@   Latest Version: %@", currentVersion, latestVersion);
-		NSArray *latestComponents = [latestVersion componentsSeparatedByString:@"."];
-		NSArray *currentComponents = [currentVersion componentsSeparatedByString:@"."];
-		
-		NSInteger numLatestComponents = [latestComponents count];
-		NSInteger numCurrentComponents = [currentComponents count];
-		NSInteger numIterationsToDo = 0;
-		
-		if (numLatestComponents > numCurrentComponents) numIterationsToDo = numCurrentComponents;
-		else numIterationsToDo = numLatestComponents;
-		
-		if (!numIterationsToDo) return NO;
-		
-		NSInteger i;
-		for (i = 0; i < numIterationsToDo; i++) {
-			NSUInteger latestBLocation = [latestComponents[i] rangeOfString:@"b"].location;
-			NSUInteger currentBLocation = [currentComponents[i] rangeOfString:@"b"].location;
-
-			int latestNumber = 0;
-			int currentNumber = 0;
-			int latestBetaNumber = 999999;
-			int currentBetaNumber = 999999;
-			
-			if (latestBLocation != NSNotFound) {
-				NSArray *tmpArray = [latestComponents[i] componentsSeparatedByString:@"b"];
-				
-				if ([tmpArray count] >= 2) {
-					latestNumber = [tmpArray[0] intValue];
-					latestBetaNumber = [tmpArray[1] intValue];
-				}
-				else if ([tmpArray count] == 1) {
-					latestNumber = [tmpArray[0] intValue];
-				}
-				else {
-					latestNumber = 0;
-				}
-			}
-			else {
-				latestNumber = [latestComponents[i] intValue];
-			}
-			
-			if (currentBLocation != NSNotFound) {
-				NSArray *tmpArray = [currentComponents[i] componentsSeparatedByString:@"b"];
-				
-				if ([tmpArray count] >= 2) {
-					currentNumber = [tmpArray[0] intValue];
-					currentBetaNumber = [tmpArray[1] intValue];
-				}
-				else if ([tmpArray count] == 1) {
-					currentNumber = [tmpArray[0] intValue];
-				}
-				else {
-					currentNumber = 0;
-				}
-			}
-			else {
-				currentNumber = [currentComponents[i] intValue];
-			}
-			
-			// Error checking
-			if (latestNumber == INT_MAX | latestNumber == INT_MIN) latestNumber = 0;
-			if (currentNumber == INT_MAX | currentNumber == INT_MIN) currentNumber = 0;
-			if (latestBetaNumber == INT_MAX | latestBetaNumber == INT_MIN) latestBetaNumber = 0;
-			if (currentBetaNumber == INT_MAX | currentBetaNumber == INT_MIN) currentBetaNumber = 0;
-			
-			// Finally do the comparison for this revision.
-			if (latestNumber > currentNumber) {
-				//NSLog(@"New Version Available %d > %d (%d, %d | %d, %d)", latestNumber, currentNumber, latestNumber, latestBetaNumber, currentNumber, currentBetaNumber);
-				return YES;
-			}
-			else if (currentNumber > latestNumber) {
-				//NSLog(@"Current %d < %d (%d, %d | %d, %d)", latestNumber, currentNumber, latestNumber, latestBetaNumber, currentNumber, currentBetaNumber);
-				return NO;
-			}
-			else if (latestNumber == currentNumber && latestBetaNumber > currentBetaNumber) {
-				//NSLog(@"New Version Available %d > %d (%d, %d | %d, %d)", latestBetaNumber, currentBetaNumber, latestNumber, latestBetaNumber, currentNumber, currentBetaNumber);
-				return YES;
-			}
-			else if (latestNumber == currentNumber && latestBetaNumber < currentBetaNumber) {
-				//NSLog(@"Current %d < %d (%d, %d | %d, %d)", latestBetaNumber, currentBetaNumber, latestNumber, latestBetaNumber, currentNumber, currentBetaNumber);
-				return NO;
-			}
-			
-			// If we get here, then we need to move on to the next sub-version.
-			//NSLog(@"Passed (%d, %d | %d, %d)", latestNumber, latestBetaNumber, currentNumber, currentBetaNumber);
-		}
-		
-		if (numLatestComponents > numCurrentComponents) {
-			return YES;
-		}
-		else {
-			return NO;
-		}
-	}
+    return [XRGUpdateChecker compareVersion:latestVersion toVersion:currentVersion] == NSOrderedDescending;
 }
-///// End of Initialization Methods /////
-
-
-///// Timer Methods /////
 
 - (void)initTimers {
     if (!self.min30Timer) {
@@ -514,6 +371,7 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 
 - (void)min30Update:(NSTimer *)aTimer {
     [self.moduleManager min30Update];
+    [self checkServerForUpdates];     // no-op unless a day has passed since the last check
 }
 
 - (void)min5Update:(NSTimer *)aTimer {
@@ -522,7 +380,6 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 
 - (void)graphUpdate:(NSTimer *)aTimer {
     [self.moduleManager graphUpdate];
-    [self checkServerForUpdatesPostProcess];
 }
 
 - (void)fastUpdate:(NSTimer *)aTimer {
@@ -694,6 +551,7 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 
 - (IBAction)setCheckForUpdates:(id)sender {
     [self.appSettings setCheckForUpdates:([sender state] == NSOnState)];
+    [[NSUserDefaults standardUserDefaults] setBool:([sender state] == NSOnState) forKey:XRG_checkForUpdates];
 }
 
 - (IBAction)setDropShadow:(id)sender {

@@ -25,6 +25,7 @@
 //
 
 #import "XRGBackgroundView.h"
+#import "XRGUpdateChecker.h"
 #import "XRGCompat.h"
 #import "XRGThemes.h"
 #import "definitions.h"
@@ -365,6 +366,7 @@
     NSMenu *myMenu = [[NSMenu alloc] initWithTitle:@"XRG"];
 
     [myMenu addItemWithTitle:@"About XRG" action:@selector(openAboutBox:) keyEquivalent:@""];
+    [myMenu addItemWithTitle:@"Check for Updates…" action:@selector(checkForUpdates:) keyEquivalent:@""];
     [myMenu addItemWithTitle:@"XRG Help" action:@selector(openHelp:) keyEquivalent:@""];
     [myMenu addItem:[NSMenuItem separatorItem]];
 
@@ -535,6 +537,10 @@
 
 - (void)openAboutBox:(NSEvent *)theEvent {
     [[NSApplication sharedApplication] orderFrontStandardAboutPanel:self];
+}
+
+- (void)checkForUpdates:(id)sender {
+    [[XRGUpdateChecker sharedChecker] checkNow];
 }
 
 - (void)openHelp:(NSEvent *)theEvent {
