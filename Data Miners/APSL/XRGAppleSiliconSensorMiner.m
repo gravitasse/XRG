@@ -47,18 +47,23 @@ IOHIDFloat IOHIDEventGetFloatValue(IOHIDEventRef event, int32_t field);
 
 @implementation XRGAppleSiliconSensorMiner
 
+// Compiled into both slices: an Intel Mac has no such sensors (the list comes back empty and SMC is
+// used), and the Intel slice running under Rosetta on Apple silicon still finds them.
 + (NSDictionary *)sensorData {
-#if TARGET_CPU_ARM64
     CFStringRef productKey = CFSTR("Product");
     
-    IOHIDEventSystemClientRef eventSystemClient = IOHIDEventSystemClientCreate(kCFAllocatorDefault);;
+    IOHIDEventSystemClientRef eventSystemClient = IOHIDEventSystemClientCreate(kCFAllocatorDefault);
+    if (!eventSystemClient) return nil;
     IOHIDEventSystemClientSetMatching(eventSystemClient, (__bridge CFDictionaryRef)@{
         @"PrimaryUsagePage": @(kHIDPage_AppleVendor),
         @"PrimaryUsage": @(kHIDUsage_AppleVendor_TemperatureSensor)
     });
 
     CFArrayRef hidServices = IOHIDEventSystemClientCopyServices(eventSystemClient);
-    if (!hidServices) return nil;
+    if (!hidServices) {
+        CFRelease(eventSystemClient);
+        return nil;
+    }
     
     NSMutableDictionary *sensorDictionary = [NSMutableDictionary dictionary];
     CFIndex count = CFArrayGetCount(hidServices);
@@ -80,9 +85,6 @@ IOHIDFloat IOHIDEventGetFloatValue(IOHIDEventRef event, int32_t field);
     CFRelease(eventSystemClient);
     
     return sensorDictionary;
-#else
-    return nil;
-#endif
 }
 
 @end

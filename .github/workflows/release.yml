@@ -42,7 +42,7 @@ jobs:
       - name: Build universal XRG.app
         run: |
           xcodebuild -project XRG.xcodeproj -scheme XRG -configuration Release \
-            -derivedDataPath build \
+            -destination 'generic/platform=macOS' -derivedDataPath build \
             ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
             MARKETING_VERSION="${{ steps.version.outputs.version }}" \
             CURRENT_PROJECT_VERSION="${{ steps.version.outputs.version }}" \

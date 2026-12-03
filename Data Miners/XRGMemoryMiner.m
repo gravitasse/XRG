@@ -41,10 +41,9 @@
 		self.usedSwap = 0;
 		self.totalSwap = 0;
 		
-		int mib[2] = { CTL_HW, HW_PAGESIZE };
-		size_t sz = sizeof(pageSize);
-		if (-1 == sysctl(mib, 2, &pageSize, &sz, NULL, 0))
-			pageSize = vm_page_size;
+		// host_statistics64() counts in kernel pages.  That is not this process's page size when the
+		// Intel slice runs under Rosetta on Apple silicon (4 KB vs 16 KB), so don't use hw.pagesize.
+		pageSize = vm_kernel_page_size;
 		
 		[self getLatestMemoryInfo];
 	}

@@ -75,12 +75,21 @@ What's new in this rework
 Building
 --------
 
-Open `XRG.xcodeproj` in Xcode and build the `XRG` scheme, or from Terminal:
+XRG is a universal app: one `XRG.app` runs natively on Apple silicon and on Intel Macs (macOS 10.13
+or later on Intel, macOS 11 or later on Apple silicon). Release builds contain both slices.
 
-    xcodebuild -project XRG.xcodeproj -scheme XRG -configuration Release -derivedDataPath build \
+Open `XRG.xcodeproj` in Xcode, choose **Any Mac** as the destination and build the `XRG` scheme (or
+Product → Archive), or from Terminal:
+
+    xcodebuild -project XRG.xcodeproj -scheme XRG -configuration Release \
+      -destination 'generic/platform=macOS' -derivedDataPath build \
       CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= build
 
-The app is written to `build/Build/Products/Release/XRG.app`.
+The app is written to `build/Build/Products/Release/XRG.app`; `lipo -archs` on
+`XRG.app/Contents/MacOS/XRG` lists `x86_64 arm64`. (With "My Mac" as the destination, or without
+`-destination`, Xcode builds only the Mac's own architecture.) Debug builds are always for the Mac's own
+architecture only. To try the Intel slice on an Apple silicon Mac, run
+`arch -x86_64 XRG.app/Contents/MacOS/XRG` (it runs under Rosetta).
 
 Run the unit tests with `Tests/run-tests.sh`.
 
