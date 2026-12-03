@@ -24,6 +24,7 @@
 //  XRGBackgroundView.m
 //
 
+#import "XRGLoginItem.h"
 #import "XRGBackgroundView.h"
 #import "XRGUpdateChecker.h"
 #import "XRGCompat.h"
@@ -421,6 +422,8 @@ static double XRGSummaryMemoryFraction(void) {
 
     [myMenu addItemWithTitle:@"About XRG" action:@selector(openAboutBox:) keyEquivalent:@""];
     [myMenu addItemWithTitle:@"Check for Updates…" action:@selector(checkForUpdates:) keyEquivalent:@""];
+    NSMenuItem *loginItem = [myMenu addItemWithTitle:@"Open at Login" action:@selector(toggleOpenAtLogin:) keyEquivalent:@""];
+    loginItem.state = [XRGLoginItem isOn] ? NSControlStateValueOn : NSControlStateValueOff;
     [myMenu addItemWithTitle:@"XRG Help" action:@selector(openHelp:) keyEquivalent:@""];
     [myMenu addItem:[NSMenuItem separatorItem]];
 
@@ -595,6 +598,10 @@ static double XRGSummaryMemoryFraction(void) {
 
 - (void)checkForUpdates:(id)sender {
     [[XRGUpdateChecker sharedChecker] checkNow];
+}
+
+- (void)toggleOpenAtLogin:(id)sender {
+    [XRGLoginItem toggleFromUserInterface];
 }
 
 - (void)openHelp:(NSEvent *)theEvent {

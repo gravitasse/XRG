@@ -37,6 +37,7 @@
     NSView *paneContainer;                  // the window's content view; holds the current pane, centered
     NSButton *showUnknownSensorsCheckbox;   // found in TemperaturePrefView (it has no outlet)
     NSPopUpButton *diskDevicePopUp;         // found in DiskPrefView (it has no outlet)
+    NSButton *openAtLoginCheckbox;          // added to GeneralPrefView in code
     IBOutlet NSView *GeneralPrefView;
     IBOutlet NSView *ColorPrefView;
     IBOutlet NSView *CPUPrefView;
@@ -183,5 +184,9 @@
 - (IBAction)setFont:(id)sender;
 
 - (IBAction)openWeatherStationList:(id)sender;
+
+/// Updates the Open at Login checkbox from the system's current state.
+- (void)refreshOpenAtLogin;
+- (IBAction)toggleOpenAtLogin:(id)sender;
 
 @end

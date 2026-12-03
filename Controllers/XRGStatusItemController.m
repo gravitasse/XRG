@@ -24,6 +24,7 @@
 //  XRGStatusItemController.m
 //
 
+#import "XRGLoginItem.h"
 #import "XRGStatusItemController.h"
 #import "XRGUpdateChecker.h"
 #import "definitions.h"
@@ -289,6 +290,11 @@ static const CGFloat XRGStatusImageHeight = 16.0;
     item.target = self;
     [menu addItem:item];
 
+    item = [[NSMenuItem alloc] initWithTitle:@"Open at Login" action:@selector(toggleOpenAtLogin:) keyEquivalent:@""];
+    item.target = self;
+    item.state = [XRGLoginItem isOn] ? NSControlStateValueOn : NSControlStateValueOff;
+    [menu addItem:item];
+
     item = [[NSMenuItem alloc] initWithTitle:@"Preferences…" action:@selector(openPreferences:) keyEquivalent:@","];
     item.target = self;
     [menu addItem:item];
@@ -332,6 +338,10 @@ static const CGFloat XRGStatusImageHeight = 16.0;
 
 - (void)checkForUpdates:(id)sender {
     [[XRGUpdateChecker sharedChecker] checkNow];
+}
+
+- (void)toggleOpenAtLogin:(id)sender {
+    [XRGLoginItem toggleFromUserInterface];
 }
 
 - (void)openPreferences:(id)sender {
