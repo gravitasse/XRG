@@ -70,6 +70,9 @@ typedef struct network_interface_stats {
 #define XRG_modernGraphs                @"modernGraphs"
 #define XRG_showMenuBarMeter            @"showMenuBarMeter"
 #define XRG_themeName                   @"themeName"
+#define XRG_appearanceMode              @"appearanceMode"       // XRGAppearanceMode
+#define XRG_customPaletteLight          @"customPaletteLight"   // custom colors used in light mode (.xtf dictionary)
+#define XRG_customPaletteDark           @"customPaletteDark"    // custom colors used in dark mode (.xtf dictionary)
 
 #define XRG_backgroundColor				@"backgroundColor"
 #define XRG_graphBGColor				@"graphBGColor"

@@ -183,6 +183,31 @@
     return YES;
 }
 
+- (NSDictionary *) xtfDictionary {
+    NSMutableDictionary *xtf = [NSMutableDictionary dictionary];
+    NSDictionary<NSString *, NSColor *> *colors = @{
+        XRG_backgroundColor: self.backgroundColor ?: [NSColor blackColor],
+        XRG_graphBGColor:    self.graphBGColor ?: [NSColor blackColor],
+        XRG_graphFG1Color:   self.graphFG1Color ?: [NSColor whiteColor],
+        XRG_graphFG2Color:   self.graphFG2Color ?: [NSColor whiteColor],
+        XRG_graphFG3Color:   self.graphFG3Color ?: [NSColor whiteColor],
+        XRG_borderColor:     self.borderColor ?: [NSColor grayColor],
+        XRG_textColor:       self.textColor ?: [NSColor whiteColor],
+    };
+    for (NSString *key in colors) {
+        NSData *data = [XRGCompat archivedDataWithObject:[colors[key] colorWithAlphaComponent:1.0]];
+        if (data) xtf[key] = data;
+    }
+    xtf[XRG_backgroundTransparency] = @(self.backgroundTransparency);
+    xtf[XRG_graphBGTransparency]    = @(self.graphBGTransparency);
+    xtf[XRG_graphFG1Transparency]   = @(self.graphFG1Transparency);
+    xtf[XRG_graphFG2Transparency]   = @(self.graphFG2Transparency);
+    xtf[XRG_graphFG3Transparency]   = @(self.graphFG3Transparency);
+    xtf[XRG_borderTransparency]     = @(self.borderTransparency);
+    xtf[XRG_textTransparency]       = @(self.textTransparency);
+    return xtf;
+}
+
 - (void) setBackgroundColor:(NSColor *)color {
     _backgroundColor = [color colorWithAlphaComponent:self.backgroundTransparency];
 }

@@ -469,6 +469,19 @@
 }
 
 - (void)addAppearanceItemsToMenu:(NSMenu *)menu {
+    NSMenu *modeMenu = [[NSMenu alloc] initWithTitle:@"Appearance"];
+    NSArray *modes = @[@[@"Match System", @(XRGAppearanceModeSystem)], @[@"Light", @(XRGAppearanceModeLight)], @[@"Dark", @(XRGAppearanceModeDark)]];
+    for (NSArray *mode in modes) {
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:mode[0] action:@selector(setAppearanceModeFromMenu:) keyEquivalent:@""];
+        item.target = self;
+        item.tag = [mode[1] integerValue];
+        item.state = (parentWindow.appearanceMode == item.tag) ? NSControlStateValueOn : NSControlStateValueOff;
+        [modeMenu addItem:item];
+    }
+    NSMenuItem *modeItem = [[NSMenuItem alloc] initWithTitle:@"Appearance" action:nil keyEquivalent:@""];
+    modeItem.submenu = modeMenu;
+    [menu addItem:modeItem];
+
     NSString *currentTheme = [[NSUserDefaults standardUserDefaults] stringForKey:XRG_themeName];
 
     NSMenu *themeMenu = [[NSMenu alloc] initWithTitle:@"Theme"];
@@ -497,6 +510,10 @@
     meter.target = self;
     meter.state = [appSettings showMenuBarMeter] ? NSControlStateValueOn : NSControlStateValueOff;
     [menu addItem:meter];
+}
+
+- (void)setAppearanceModeFromMenu:(NSMenuItem *)sender {
+    [parentWindow setAppearanceMode:(XRGAppearanceMode)sender.tag];
 }
 
 - (void)applyThemeFromMenu:(NSMenuItem *)sender {

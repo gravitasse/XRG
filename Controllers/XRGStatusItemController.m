@@ -25,6 +25,9 @@
 //
 
 #import "XRGStatusItemController.h"
+#import "definitions.h"
+#import "XRGCompat.h"
+#import "XRGThemes.h"
 #import "XRGSettings.h"
 #import "XRGGraphWindow.h"
 #import "XRGGenericView.h"
@@ -183,13 +186,28 @@ static const CGFloat XRGStatusImageHeight = 16.0;
 - (void)refresh {
     if (!self.statusItem) return;
 
-    NSColor *cpuColor = [self opaque:self.settings.graphFG1Color fallback:[NSColor systemTealColor]];
-    NSColor *memColor = [self opaque:self.settings.graphFG2Color fallback:[NSColor systemPinkColor]];
+    NSColor *windowCPUColor = [self opaque:self.settings.graphFG1Color fallback:[NSColor systemTealColor]];
+    NSColor *windowMemColor = [self opaque:self.settings.graphFG2Color fallback:[NSColor systemPinkColor]];
+    NSString *themeName = [[NSUserDefaults standardUserDefaults] stringForKey:XRG_themeName];
     NSArray<NSNumber *> *history = [self.cpuHistory copy];
     double memory = self.memoryFraction;
 
     NSSize size = NSMakeSize(XRGStatusGraphWidth + 3 + XRGStatusBarWidth, XRGStatusImageHeight);
     NSImage *image = [NSImage imageWithSize:size flipped:NO drawingHandler:^BOOL(NSRect dstRect) {
+        // The menu bar follows macOS, not XRG's appearance setting, so a built-in theme uses the palette
+        // that suits the menu bar it is drawn in.  (The handler runs again whenever that changes.)
+        NSColor *cpuColor = windowCPUColor, *memColor = windowMemColor;
+        if (themeName.length > 0) {
+            BOOL menuBarIsDark = YES;
+            if (@available(macOS 11.0, *)) {
+                NSAppearanceName best = [[NSAppearance currentDrawingAppearance] bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
+                menuBarIsDark = [best isEqualToString:NSAppearanceNameDarkAqua];
+            }
+            NSDictionary *palette = [XRGThemes xtfDictionaryForThemeNamed:themeName dark:menuBarIsDark];
+            cpuColor = [XRGCompat colorFromData:palette[XRG_graphFG1Color]] ?: cpuColor;
+            memColor = [XRGCompat colorFromData:palette[XRG_graphFG2Color]] ?: memColor;
+        }
+
         NSRect graphRect = NSMakeRect(0, 1, XRGStatusGraphWidth, XRGStatusImageHeight - 2);
 
         // Track behind the sparkline.
@@ -270,6 +288,19 @@ static const CGFloat XRGStatusImageHeight = 16.0;
     item.target = self;
     [menu addItem:item];
 
+    NSMenu *modeMenu = [[NSMenu alloc] initWithTitle:@"Appearance"];
+    NSArray *modes = @[@[@"Match System", @(XRGAppearanceModeSystem)], @[@"Light", @(XRGAppearanceModeLight)], @[@"Dark", @(XRGAppearanceModeDark)]];
+    for (NSArray *mode in modes) {
+        NSMenuItem *modeItem = [[NSMenuItem alloc] initWithTitle:mode[0] action:@selector(setAppearanceModeFromMenu:) keyEquivalent:@""];
+        modeItem.target = self;
+        modeItem.tag = [mode[1] integerValue];
+        modeItem.state = (self.graphWindow.appearanceMode == modeItem.tag) ? NSControlStateValueOn : NSControlStateValueOff;
+        [modeMenu addItem:modeItem];
+    }
+    item = [[NSMenuItem alloc] initWithTitle:@"Appearance" action:nil keyEquivalent:@""];
+    item.submenu = modeMenu;
+    [menu addItem:item];
+
     item = [[NSMenuItem alloc] initWithTitle:@"Hide Menu Bar Meter" action:@selector(hideMeter:) keyEquivalent:@""];
     item.target = self;
     [menu addItem:item];
@@ -279,6 +310,10 @@ static const CGFloat XRGStatusImageHeight = 16.0;
     item = [[NSMenuItem alloc] initWithTitle:@"Quit XRG" action:@selector(terminate:) keyEquivalent:@"q"];
     item.target = NSApp;
     [menu addItem:item];
+}
+
+- (void)setAppearanceModeFromMenu:(NSMenuItem *)sender {
+    [self.graphWindow setAppearanceMode:(XRGAppearanceMode)sender.tag];
 }
 
 - (void)showGraphWindow:(id)sender {

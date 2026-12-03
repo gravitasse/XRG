@@ -113,6 +113,8 @@ typedef NS_ENUM(NSInteger, XRGTemperatureUnits) {
 /// Applies a theme dictionary (the .xtf format) and saves it to the preferences.
 /// Returns NO, and changes nothing, if the dictionary is not a valid theme.
 - (BOOL) readXTFDictionary:(NSDictionary *)xtfD;
+/// The current colors and transparencies, in the same format as an .xtf theme file.
+- (NSDictionary *) xtfDictionary;
 
 /// Returns YES if the dictionary contains every color an .xtf theme needs.
 + (BOOL) isValidXTFDictionary:(NSDictionary *)xtfD;

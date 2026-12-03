@@ -40,6 +40,12 @@
 
 @class XRGStatusItemController;
 
+typedef NS_ENUM(NSInteger, XRGAppearanceMode) {
+    XRGAppearanceModeSystem = 0,
+    XRGAppearanceModeLight  = 1,
+    XRGAppearanceModeDark   = 2,
+};
+
 @interface XRGGraphWindow : NSWindow
 
 @property int borderWidth;
@@ -63,6 +69,8 @@
 
 /// The menu bar meter, while it is shown.
 @property XRGStatusItemController *statusItemController;
+/// Which palette is showing (nil until the first one is applied).
+@property (nonatomic) NSNumber *appliedPaletteIsDark;
 
 /// Redraws the window, every module and the menu bar meter after the colors changed.
 - (void)themeDidChange;
@@ -94,11 +102,19 @@
 @property NSPoint originAtDragStart;
 @property NSPoint dragStart;
 
-/// Shows or hides one module ("CPU", "GPU", "Memory", "Battery", "Temperature", "Network", "Disk",
-/// "Weather" or "Stock"), relays out the window and saves the choice.
 /// Module name -> the user defaults key that says whether it is shown.
 + (NSDictionary<NSString *, NSString *> *)moduleDisplayDefaultsKeys;
+
+/// Shows or hides one module ("CPU", "GPU", "Memory", "Battery", "Temperature", "Network", "Disk",
+/// "Weather" or "Stock"), relays out the window and saves the choice.
 - (void)setModuleNamed:(NSString *)name displayed:(BOOL)displayed;
+
+/// Light or dark: follow macOS, or always use one.  Built-in themes switch to their light or dark
+/// palette, and custom colors are kept separately for light and dark mode.
+@property (nonatomic, readonly) XRGAppearanceMode appearanceMode;
+- (void)setAppearanceMode:(XRGAppearanceMode)mode;
+/// Whether XRG is currently showing its dark palette.
+- (BOOL)isDarkAppearance;
 
 /// Switches between vertical and horizontal layout and saves the choice.
 - (void)setGraphOrientationVerticalTo:(BOOL)vertical;

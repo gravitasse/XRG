@@ -133,6 +133,8 @@
 }
 
 @property (weak) XRGGraphWindow *xrgGraphWindow;
+/// Light / Dark / Match System, added to the Appearance panel in code.
+@property (nonatomic) NSPopUpButton *appearanceModePopUp;
 @property NSArray<XRGSensorData *> *temperatureSensors;
 
 - (IBAction)save:(id)sender;

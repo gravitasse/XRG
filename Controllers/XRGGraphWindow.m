@@ -118,6 +118,7 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     appDefs[XRG_themeName] = XRGDefaultThemeName;
     appDefs[XRG_modernGraphs] = @YES;
     appDefs[XRG_showMenuBarMeter] = @NO;
+    appDefs[XRG_appearanceMode] = @(XRGAppearanceModeSystem);
     
     appDefs[XRG_graphFont] = [XRGCompat archivedDataWithObject:[NSFont systemFontOfSize:10.0]];
                 
@@ -304,6 +305,9 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     // Resize and separator cursors.
     [self setAcceptsMouseMovedEvents:YES];
     [self updateTrackingForCursor];
+
+    // Light/dark palettes, following macOS if asked to.
+    [self startFollowingAppearance];
 }
 
 void sleepNotification(void *refcon, io_service_t service, natural_t messageType, void *messageArgument) {
@@ -764,6 +768,12 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 #pragma mark - Themes, graph style and menu bar meter
 
 - (void)themeDidChange {
+    // Custom colors are remembered for the appearance they were chosen in.
+    if (self.appliedPaletteIsDark != nil && [[[NSUserDefaults standardUserDefaults] stringForKey:XRG_themeName] length] == 0) {
+        [[NSUserDefaults standardUserDefaults] setObject:[self.appSettings xtfDictionary]
+                                                  forKey:(self.appliedPaletteIsDark.boolValue ? XRG_customPaletteDark : XRG_customPaletteLight)];
+    }
+
     [self.contentView setNeedsDisplay:YES];
     for (NSView *subview in self.contentView.subviews) {
         [subview setNeedsDisplay:YES];
@@ -771,8 +781,99 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     [self.statusItemController refresh];
 }
 
+#pragma mark - Light and dark appearance
+
+static void *XRGAppearanceObservationContext = &XRGAppearanceObservationContext;
+
+- (void)dealloc {
+    if (self.appliedPaletteIsDark != nil) {
+        [NSApp removeObserver:self forKeyPath:@"effectiveAppearance" context:XRGAppearanceObservationContext];
+    }
+}
+
+- (XRGAppearanceMode)appearanceMode {
+    NSInteger mode = [[NSUserDefaults standardUserDefaults] integerForKey:XRG_appearanceMode];
+    return (mode == XRGAppearanceModeLight || mode == XRGAppearanceModeDark) ? (XRGAppearanceMode)mode : XRGAppearanceModeSystem;
+}
+
+- (void)setAppearanceMode:(XRGAppearanceMode)mode {
+    [[NSUserDefaults standardUserDefaults] setInteger:mode forKey:XRG_appearanceMode];
+    [self applyAppearanceModeToApp];
+    [self.controller.prefController setUpColorPanel];
+    // Changing NSApp.appearance changes its effectiveAppearance, which the observer picks up; call
+    // it directly too, so the change is immediate even where that notification is coalesced.
+    [self appearanceDidChange];
+}
+
+// XRG's own windows (Preferences, Sensors, About) and menus follow the chosen mode.
+- (void)applyAppearanceModeToApp {
+    if (@available(macOS 10.14, *)) {
+        switch (self.appearanceMode) {
+            case XRGAppearanceModeLight: NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua]; break;
+            case XRGAppearanceModeDark:  NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]; break;
+            case XRGAppearanceModeSystem: NSApp.appearance = nil; break;
+        }
+    }
+}
+
+- (BOOL)isDarkAppearance {
+    if (@available(macOS 10.14, *)) {
+        NSAppearanceName best = [NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
+        return [best isEqualToString:NSAppearanceNameDarkAqua];
+    }
+    return self.appearanceMode != XRGAppearanceModeLight;
+}
+
+- (void)startFollowingAppearance {
+    // Someone upgrading with custom colors: keep them as the custom palette for the current mode.
+    NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
+    if ([[defs stringForKey:XRG_themeName] length] == 0 && ![defs dictionaryForKey:XRG_customPaletteLight] && ![defs dictionaryForKey:XRG_customPaletteDark]) {
+        [defs setObject:[self.appSettings xtfDictionary] forKey:([self isDarkAppearance] ? XRG_customPaletteDark : XRG_customPaletteLight)];
+    }
+
+    [self applyAppearanceModeToApp];
+    [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:XRGAppearanceObservationContext];
+    [self appearanceDidChange];
+}
+
+- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey, id> *)change context:(void *)context {
+    if (context != XRGAppearanceObservationContext) {
+        [super observeValueForKeyPath:keyPath ofObject:object change:change context:context];
+        return;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self appearanceDidChange];
+    });
+}
+
+// Switches to the light or dark palette when the effective appearance changes.
+- (void)appearanceDidChange {
+    BOOL dark = [self isDarkAppearance];
+    if (self.appliedPaletteIsDark != nil && self.appliedPaletteIsDark.boolValue == dark) return;
+
+    NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
+    NSString *themeName = [defs stringForKey:XRG_themeName];
+    if (themeName.length > 0) {
+        NSDictionary *theme = [XRGThemes xtfDictionaryForThemeNamed:themeName dark:dark];
+        if (theme && [self.appSettings readXTFDictionary:theme]) {
+            [defs setObject:themeName forKey:XRG_themeName];    // readXTFDictionary marks colors as custom
+        }
+    }
+    else {
+        // Custom colors: use the palette made for this mode, or keep the current colors if there isn't one.
+        NSDictionary *palette = [defs dictionaryForKey:(dark ? XRG_customPaletteDark : XRG_customPaletteLight)];
+        if (palette && [XRGSettings isValidXTFDictionary:palette]) {
+            [self.appSettings readXTFDictionary:palette];
+        }
+    }
+
+    self.appliedPaletteIsDark = @(dark);
+    [self.controller.prefController setUpColorPanel];
+    [self themeDidChange];
+}
+
 - (BOOL)applyThemeNamed:(NSString *)themeName {
-    NSDictionary *theme = [XRGThemes xtfDictionaryForThemeNamed:themeName];
+    NSDictionary *theme = [XRGThemes xtfDictionaryForThemeNamed:themeName dark:[self isDarkAppearance]];
     if (!theme || ![self.appSettings readXTFDictionary:theme]) return NO;
 
     [[NSUserDefaults standardUserDefaults] setObject:themeName forKey:XRG_themeName];

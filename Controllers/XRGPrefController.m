@@ -508,7 +508,39 @@
     return;
 }
 
+// The Preferences nib has no appearance control, so it is added here, in the free space under the
+// font box in the Appearance panel.
+- (void)setUpAppearanceModePopUp {
+    if (!ColorPrefView) return;
+
+    if (!self.appearanceModePopUp) {
+        NSTextField *label = [NSTextField labelWithString:@"Appearance:"];
+        label.alignment = NSTextAlignmentRight;
+        label.frame = NSMakeRect(381, 25, 84, 17);
+        [ColorPrefView addSubview:label];
+
+        NSPopUpButton *popUp = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(469, 19, 181, 26) pullsDown:NO];
+        NSArray *modes = @[@[@"Match System", @(XRGAppearanceModeSystem)], @[@"Light", @(XRGAppearanceModeLight)], @[@"Dark", @(XRGAppearanceModeDark)]];
+        for (NSArray *mode in modes) {
+            [popUp addItemWithTitle:mode[0]];
+            popUp.lastItem.tag = [mode[1] integerValue];
+        }
+        popUp.target = self;
+        popUp.action = @selector(setAppearanceModeFromPopUp:);
+        popUp.toolTip = @"Match System follows macOS.  Built-in themes have a light and a dark palette, and custom colors are kept separately for each.";
+        [ColorPrefView addSubview:popUp];
+        self.appearanceModePopUp = popUp;
+    }
+
+    [self.appearanceModePopUp selectItemWithTag:self.xrgGraphWindow.appearanceMode];
+}
+
+- (IBAction)setAppearanceModeFromPopUp:(NSPopUpButton *)sender {
+    [self.xrgGraphWindow setAppearanceMode:(XRGAppearanceMode)sender.selectedTag];
+}
+
 - (void)setUpColorPanel {
+    [self setUpAppearanceModePopUp];
     [self setUpWell:backgroundColorWell withTransparency:backgroundTransparency];
     [self setUpWell:graphBGColorWell    withTransparency:graphBGTransparency];
     [self setUpWell:graphFG1ColorWell   withTransparency:graphFG1Transparency];

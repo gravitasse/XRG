@@ -17,6 +17,15 @@ What's new in this rework
   **Customize Colors...** opens the Appearance preferences, and saving or loading `.xtf` themes works
   as before.
 
+**Light, Dark or Match System**
+- Right-click → **Appearance** (also in the menu bar meter's menu and in Preferences → Appearance)
+  picks Light, Dark or Match System (the default). In Match System, XRG switches the moment macOS
+  does, with no relaunch.
+- Every built-in theme has a light and a dark palette, tuned to keep text and graph colors readable
+  on both. Preferences, the Sensors window and XRG's menus follow the same choice.
+- Custom colors are remembered separately for light and dark, so tuning one never overwrites the other.
+- The menu bar meter picks the palette that suits the menu bar it is drawn in.
+
 **Menu bar meter**
 - Right-click the window → **Show Menu Bar Meter** for a live CPU sparkline, a memory gauge and the
   current CPU percentage in the menu bar. It follows your theme colors. Its menu shows CPU and memory

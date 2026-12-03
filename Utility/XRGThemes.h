@@ -38,8 +38,11 @@ extern NSString * const XRGDefaultThemeName;
 /// Theme names, in the order they should appear in menus.
 + (NSArray<NSString *> *)themeNames;
 
-/// The theme as an .xtf dictionary, or nil if there is no theme with that name.
+/// The theme's dark palette as an .xtf dictionary, or nil if there is no theme with that name.
 + (nullable NSDictionary *)xtfDictionaryForThemeNamed:(NSString *)name;
+
+/// The theme's dark or light palette as an .xtf dictionary, or nil if there is no theme with that name.
++ (nullable NSDictionary *)xtfDictionaryForThemeNamed:(NSString *)name dark:(BOOL)dark;
 
 @end
 
