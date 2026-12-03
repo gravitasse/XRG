@@ -69,6 +69,11 @@
 
 - (void)drawLeftText:(NSString *)leftText centerText:(NSString *)centerText rightText:(NSString *)rightText inRect:(CGRect)rect;
 
+/// Every graph's context menu goes through this before it is shown: items without a target are
+/// pointed at this view (so they work even when XRG's window isn't key), and the app-wide items
+/// (Theme, Modern Graph Style, Menu Bar Meter, Preferences, Quit, ...) are appended.
+- (NSMenu *)finishContextMenu:(NSMenu *)menu;
+
 - (BOOL)shouldDrawMiniGraph;
 - (NSRect)paddedTextRect;
 

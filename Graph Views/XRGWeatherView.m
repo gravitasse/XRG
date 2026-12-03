@@ -1291,7 +1291,7 @@ NSInteger matchRegex(char *pattern, char *inString) {
     tMI = [[NSMenuItem alloc] initWithTitle:@"Open XRG Weather Preferences..." action:@selector(openWeatherPreferences:) keyEquivalent:@""];
     [myMenu addItem:tMI];
     
-    return myMenu;
+    return [self finishContextMenu:myMenu];
 }
 
 - (void)openWeatherPreferences:(NSEvent *)theEvent {

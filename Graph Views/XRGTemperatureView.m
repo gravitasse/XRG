@@ -505,7 +505,7 @@
     tMI = [[NSMenuItem alloc] initWithTitle:@"Open Temperature Sensors Window..." action:@selector(showSensorWindow:) keyEquivalent:@""];
     [myMenu addItem:tMI];
     
-    return myMenu;
+    return [self finishContextMenu:myMenu];
 }
 
 - (void)clearData:(NSEvent *)theEvent {

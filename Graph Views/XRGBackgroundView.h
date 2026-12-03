@@ -47,7 +47,6 @@
 }
 
 @property NSString *hostname;
-@property NSArray *resizeRects;
 
 @property NSTrackingArea *trackingArea;
 
@@ -58,5 +57,13 @@
 - (void)minimizeWindow;
 - (void)expandWindow;
 - (void)mouseDownAction:(NSEvent *)theEvent;
+
+/// Points every item in the menu (and its submenus) that has an action but no target at target,
+/// so the item works whether or not XRG's window is key.
++ (void)setTarget:(id)target forUntargetedItemsInMenu:(NSMenu *)menu;
+
+/// Adds the items every XRG context menu shares: theme, graph style, menu bar meter, layout,
+/// preferences and quit.
+- (void)addCommonItemsToMenu:(NSMenu *)menu;
 
 @end

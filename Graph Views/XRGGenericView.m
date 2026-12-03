@@ -27,6 +27,8 @@
 #import "XRGGenericView.h"
 #import "XRGCommon.h"
 #import "XRGNonInteractableTextField.h"
+#import "XRGBackgroundView.h"
+#import "XRGGraphWindow.h"
 
 @implementation XRGGenericView
 
@@ -381,6 +383,24 @@
     }
     
     [gc setShouldAntialias:[appSettings antiAliasing]];
+}
+
+#pragma mark - Context menus
+
+- (NSMenu *)finishContextMenu:(NSMenu *)menu {
+    [XRGBackgroundView setTarget:self forUntargetedItemsInMenu:menu];
+
+    XRGBackgroundView *background = [(XRGGraphWindow *)self.window backgroundView];
+    if ([background isKindOfClass:[XRGBackgroundView class]]) {
+        [menu addItem:[NSMenuItem separatorItem]];
+        [background addCommonItemsToMenu:menu];
+    }
+    return menu;
+}
+
+// Modules without a menu of their own (e.g. GPU) still get the app-wide items.
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+    return [self finishContextMenu:[[NSMenu alloc] initWithTitle:@"XRG"]];
 }
 
 - (BOOL)shouldDrawMiniGraph {

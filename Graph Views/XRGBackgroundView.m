@@ -30,6 +30,8 @@
 #import "definitions.h"
 #import "XRGGraphWindow.h"
 #import "XRGGenericView.h"
+#import "XRGModule.h"
+#import "XRGModuleManager.h"
 #import "XRGAppDelegate.h"
 #import "XRGPrefController.h"
 #import <sys/sysctl.h>
@@ -360,39 +362,110 @@
 }
 
 - (NSMenu *)menuForEvent:(NSEvent *)theEvent {
-    NSMenu *myMenu = [[NSMenu alloc] initWithTitle:@"Background View"];
-    NSMenuItem *tMI;
+    NSMenu *myMenu = [[NSMenu alloc] initWithTitle:@"XRG"];
 
-    tMI = [[NSMenuItem alloc] initWithTitle:@"About XRG" action:@selector(openAboutBox:) keyEquivalent:@""];
-    [myMenu addItem:tMI];
-
-    tMI = [[NSMenuItem alloc] initWithTitle:@"Preferences..." action:@selector(openPreferences:) keyEquivalent:@""];
-    [myMenu addItem:tMI];
-
-    tMI = [[NSMenuItem alloc] initWithTitle:@"XRG Help" action:@selector(openHelp:) keyEquivalent:@""];
-    [myMenu addItem:tMI];
-    
-    [myMenu addItem:[NSMenuItem separatorItem]];
-
-    [self addAppearanceItemsToMenu:myMenu];
-
+    [myMenu addItemWithTitle:@"About XRG" action:@selector(openAboutBox:) keyEquivalent:@""];
+    [myMenu addItemWithTitle:@"XRG Help" action:@selector(openHelp:) keyEquivalent:@""];
     [myMenu addItem:[NSMenuItem separatorItem]];
 
     if (uiIsHidden) {
-        tMI = [[NSMenuItem alloc] initWithTitle:@"Show XRG Dock Icon" action:@selector(showUI:) keyEquivalent:@""];
-        [myMenu addItem:tMI];
+        [myMenu addItemWithTitle:@"Show XRG Dock Icon" action:@selector(showUI:) keyEquivalent:@""];
     }
     else {
-        tMI = [[NSMenuItem alloc] initWithTitle:@"Hide XRG Dock Icon (After Restart)" action:@selector(hideUI:) keyEquivalent:@""];
-        [myMenu addItem:tMI];
+        [myMenu addItemWithTitle:@"Hide XRG Dock Icon (After Restart)" action:@selector(hideUI:) keyEquivalent:@""];
+    }
+    [myMenu addItem:[NSMenuItem separatorItem]];
+
+    [self addCommonItemsToMenu:myMenu];
+    [XRGBackgroundView setTarget:self forUntargetedItemsInMenu:myMenu];
+    return myMenu;
+}
+
++ (void)setTarget:(id)target forUntargetedItemsInMenu:(NSMenu *)menu {
+    for (NSMenuItem *item in menu.itemArray) {
+        if (item.action && !item.target && [target respondsToSelector:item.action]) {
+            item.target = target;
+        }
+        if (item.submenu) {
+            [self setTarget:target forUntargetedItemsInMenu:item.submenu];
+        }
+    }
+}
+
+- (void)addCommonItemsToMenu:(NSMenu *)menu {
+    [self addAppearanceItemsToMenu:menu];
+    [self addLayoutItemsToMenu:menu];
+
+    [menu addItem:[NSMenuItem separatorItem]];
+
+    NSMenuItem *prefs = [[NSMenuItem alloc] initWithTitle:@"Preferences..." action:@selector(openPreferences:) keyEquivalent:@""];
+    prefs.target = self;
+    [menu addItem:prefs];
+
+    NSMenuItem *quit = [[NSMenuItem alloc] initWithTitle:@"Quit XRG" action:@selector(quit:) keyEquivalent:@""];
+    quit.target = self;
+    [menu addItem:quit];
+}
+
+- (void)addLayoutItemsToMenu:(NSMenu *)menu {
+    NSMenu *layoutMenu = [[NSMenu alloc] initWithTitle:@"Layout"];
+    BOOL vertical = [[parentWindow moduleManager] graphOrientationVertical];
+
+    NSMenuItem *verticalItem = [[NSMenuItem alloc] initWithTitle:@"Vertical (Stacked)" action:@selector(setVerticalLayout:) keyEquivalent:@""];
+    verticalItem.target = self;
+    verticalItem.state = vertical ? NSControlStateValueOn : NSControlStateValueOff;
+    [layoutMenu addItem:verticalItem];
+
+    NSMenuItem *horizontalItem = [[NSMenuItem alloc] initWithTitle:@"Horizontal (Side by Side)" action:@selector(setHorizontalLayout:) keyEquivalent:@""];
+    horizontalItem.target = self;
+    horizontalItem.state = vertical ? NSControlStateValueOff : NSControlStateValueOn;
+    [layoutMenu addItem:horizontalItem];
+
+    [layoutMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *header = [[NSMenuItem alloc] initWithTitle:@"Show Graphs" action:nil keyEquivalent:@""];
+    header.enabled = NO;
+    [layoutMenu addItem:header];
+
+    NSDictionary<NSString *, NSString *> *keys = [XRGGraphWindow moduleDisplayDefaultsKeys];
+    NSArray<XRGModule *> *modules = [[[parentWindow moduleManager] moduleList] sortedArrayUsingComparator:^NSComparisonResult(XRGModule *m1, XRGModule *m2) {
+        return [@(m1.displayOrder) compare:@(m2.displayOrder)];
+    }];
+    for (XRGModule *module in modules) {
+        if (module.isEmptyModule || keys[module.name] == nil) continue;
+
+        NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:module.name action:@selector(toggleModuleFromMenu:) keyEquivalent:@""];
+        item.target = self;
+        item.representedObject = module.name;
+        item.state = module.isDisplayed ? NSControlStateValueOn : NSControlStateValueOff;
+        item.indentationLevel = 1;
+        [layoutMenu addItem:item];
     }
 
-    [myMenu addItem:[NSMenuItem separatorItem]];
-    
-    tMI = [[NSMenuItem alloc] initWithTitle:@"Quit XRG" action:@selector(quit:) keyEquivalent:@""];
-    [myMenu addItem:tMI];
-    
-    return myMenu;
+    [layoutMenu addItem:[NSMenuItem separatorItem]];
+    NSMenuItem *equalize = [[NSMenuItem alloc] initWithTitle:@"Equalize Graph Sizes" action:@selector(equalizeModuleSizes:) keyEquivalent:@""];
+    equalize.target = self;
+    [layoutMenu addItem:equalize];
+
+    NSMenuItem *layoutItem = [[NSMenuItem alloc] initWithTitle:@"Layout" action:nil keyEquivalent:@""];
+    layoutItem.submenu = layoutMenu;
+    [menu addItem:layoutItem];
+}
+
+- (void)setVerticalLayout:(id)sender {
+    [parentWindow setGraphOrientationVerticalTo:YES];
+}
+
+- (void)setHorizontalLayout:(id)sender {
+    [parentWindow setGraphOrientationVerticalTo:NO];
+}
+
+- (void)toggleModuleFromMenu:(NSMenuItem *)sender {
+    if (![sender.representedObject isKindOfClass:[NSString class]]) return;
+    [parentWindow setModuleNamed:sender.representedObject displayed:(sender.state != NSControlStateValueOn)];
+}
+
+- (void)equalizeModuleSizes:(id)sender {
+    [parentWindow resetModuleSizes];
 }
 
 - (void)addAppearanceItemsToMenu:(NSMenu *)menu {

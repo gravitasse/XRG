@@ -422,7 +422,7 @@ void getDISKcounters(io_iterator_t drivelist, io_stats *i_dsk, io_stats *o_dsk);
     tMI = [[NSMenuItem alloc] initWithTitle:@"Open XRG Disk Preferences..." action:@selector(openDiskPreferences:) keyEquivalent:@""];
     [myMenu addItem:tMI];
     
-    return myMenu;
+    return [self finishContextMenu:myMenu];
 }
 
 - (void)openDiskUtility:(NSEvent *)theEvent {

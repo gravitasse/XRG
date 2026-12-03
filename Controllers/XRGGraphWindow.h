@@ -94,6 +94,18 @@
 @property NSPoint originAtDragStart;
 @property NSPoint dragStart;
 
+/// Shows or hides one module ("CPU", "GPU", "Memory", "Battery", "Temperature", "Network", "Disk",
+/// "Weather" or "Stock"), relays out the window and saves the choice.
+/// Module name -> the user defaults key that says whether it is shown.
++ (NSDictionary<NSString *, NSString *> *)moduleDisplayDefaultsKeys;
+- (void)setModuleNamed:(NSString *)name displayed:(BOOL)displayed;
+
+/// Switches between vertical and horizontal layout and saves the choice.
+- (void)setGraphOrientationVerticalTo:(BOOL)vertical;
+
+/// Gives every displayed module an equal share of the window again.
+- (void)resetModuleSizes;
+
 // Initialization
 + (void)initialize;
 + (NSMutableDictionary*)getDefaultPrefs;

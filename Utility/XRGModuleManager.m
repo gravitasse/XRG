@@ -276,16 +276,23 @@
     if ([myWindow minimized]) return;
 	
     NSInteger i;
-    NSSize newGraphSize;
+    NSInteger n = [displayModules count];
+    CGFloat border = [myWindow borderWidth];
+    CGFloat title = [[myWindow appSettings] textRectHeight];
+    CGFloat separators = self.moduleSeparatorWidth * n;
+
+    // The length shared by the modules along the stacking axis, and the fixed cross-axis size.
+    CGFloat available, crossSize;
     if (self.graphOrientationVertical) {
-        newGraphSize = NSMakeSize(newSize.width - (2 * [myWindow borderWidth]), 
-                                  ((newSize.height - (2 * [myWindow borderWidth]) - [[myWindow appSettings] textRectHeight] - (self.moduleSeparatorWidth * [self numModulesDisplayed])) / [self numModulesDisplayed]));
+        available = newSize.height - 2 * border - title - separators;
+        crossSize = newSize.width - 2 * border;
     }
     else {
-        newGraphSize = NSMakeSize((newSize.width - (2 * [myWindow borderWidth]) - [[myWindow appSettings] textRectHeight] - (self.moduleSeparatorWidth * [self numModulesDisplayed])) / [self numModulesDisplayed],
-                                  newSize.height - (2 * [myWindow borderWidth]));
+        available = newSize.width - 2 * border - title - separators;
+        crossSize = newSize.height - 2 * border;
     }
-    
+    NSArray<NSNumber *> *axisSizes = [self axisSizesForAvailableLength:MAX(0, available)];
+
     NSSize zeroSize = NSMakeSize(0,0);
     // Undisplay all the modules
     for (i = 0; i < [allModules count]; i++) {
@@ -296,177 +303,39 @@
             [[m reference] setFrameSize:zeroSize];
         }
     }
-	
-    // Let the modules know they are being resized and modify the frames for the new sizes.
-    for (i = 0; i < [displayModules count]; i++) {
-        // as long as the reference exists in the module at this index, set the graph sizes, etc.
+
+    // Size each displayed module, then position them.  Vertical: the first module is at the top,
+    // just under the title.  Horizontal: the first module is at the left, just after the title.
+    for (i = 0; i < n; i++) {
 		XRGModule *m = displayModules[i];
-        if ([m reference] != nil) {
-            [m setCurrentSize:newGraphSize];
-            [[m reference] setGraphSize:newGraphSize];
-            [[m reference] setFrameSize:newGraphSize];
-        }
+        if ([m reference] == nil) continue;
+        CGFloat axis = axisSizes[i].doubleValue;
+        NSSize size = self.graphOrientationVertical ? NSMakeSize(crossSize, axis) : NSMakeSize(axis, crossSize);
+        [m setCurrentSize:size];
+        [[m reference] setGraphSize:size];
+        [[m reference] setFrameSize:size];
     }
-	
-    NSPoint newOriginPoint = NSMakePoint([myWindow borderWidth], [myWindow borderWidth]);
+
+    NSPoint newOriginPoint = NSMakePoint(border, border);
     if (self.graphOrientationVertical) {
-        for (i = [displayModules count] - 1; i >= 0; i--) {
-            // as long as the reference exists, update the module
+        for (i = n - 1; i >= 0; i--) {
             if ([displayModules[i] reference] != nil) {
                 [[displayModules[i] reference] setFrameOrigin: newOriginPoint];
-                newOriginPoint.y += newGraphSize.height + self.moduleSeparatorWidth;
+                newOriginPoint.y += [displayModules[i] currentSize].height + self.moduleSeparatorWidth;
             }
         }
     }
     else {
-        newOriginPoint.x += [[myWindow appSettings] textRectHeight] + self.moduleSeparatorWidth;
-        for (i = 0; i < [displayModules count]; i++) {
-            // again, as long as the reference exists, update the module
+        newOriginPoint.x += title + self.moduleSeparatorWidth;
+        for (i = 0; i < n; i++) {
             if ([displayModules[i] reference] != nil) {
                 [[displayModules[i] reference] setFrameOrigin:newOriginPoint];
-                newOriginPoint.x += newGraphSize.width + self.moduleSeparatorWidth;
+                newOriginPoint.x += [displayModules[i] currentSize].width + self.moduleSeparatorWidth;
             }
         }
-    } 
-    
+    }
+
     [[myWindow contentView] setNeedsDisplay:YES];
-	
-	
-//    if ([myWindow minimized]) return;
-//
-//    int i;
-//    NSSize newGraphSize;
-//	NSSize graphUnitSize;	// This is a 1% slice of the window.
-//    if (graphOrientationVertical) {
-//        newGraphSize = NSMakeSize(newSize.width - (2 * [myWindow borderWidth]), 
-//                                  ((newSize.height - (2 * [myWindow borderWidth]) - [[myWindow appSettings] textRectHeight] - (moduleSeparatorWidth * [self numModulesDisplayed])) / [self numModulesDisplayed]));
-//		
-//		graphUnitSize = NSMakeSize(newSize.width - (2 * [myWindow borderWidth]),
-//								   (newSize.height - (2 * [myWindow borderWidth]) - [[myWindow appSettings] textRectHeight] - (moduleSeparatorWidth * [self numModulesDisplayed])) / 100.f);
-//    }
-//    else {
-//        newGraphSize = NSMakeSize((newSize.width - (2 * [myWindow borderWidth]) - [[myWindow appSettings] textRectHeight] - (moduleSeparatorWidth * [self numModulesDisplayed])) / [self numModulesDisplayed],
-//                                  newSize.height - (2 * [myWindow borderWidth]));
-//
-//		graphUnitSize = NSMakeSize((newSize.width - (2 * [myWindow borderWidth]) - [[myWindow appSettings] textRectHeight] - (moduleSeparatorWidth * [self numModulesDisplayed])) / 100.f,
-//								   newSize.height - (2 * [myWindow borderWidth]));
-//	}
-//    
-//    NSSize zeroSize = NSMakeSize(0,0);
-//    // Undisplay all the modules
-//    NSArray *a = [allModules getArray];
-//    for (i = 0; i < [a count]; i++) {
-//        if ([[a objectAtIndex:i] reference] != nil && [[a objectAtIndex:i] isDisplayed] == NO) {
-//            [[[a objectAtIndex:i] reference] setGraphSize:zeroSize];
-//            [[[a objectAtIndex:i] reference] setFrameSize:zeroSize];
-//        }
-//    }
-//           
-//	// Do the work of figuring out the new sizes of each module.
-//    NSArray *b = [displayModules getArray];
-//	float newDimensions[[b count]];		// This array contains the new width/height of the modules (depending on orientation).
-//	float oldDimensionSum = 0;			// From the current sizes of the modules.
-//	float newDimensionSum;				// From the new window size.
-//	
-//	// Find out the new dimension sum
-//	newDimensionSum = graphOrientationVertical ? newSize.height : newSize.width;
-//	newDimensionSum -= (2 * [myWindow borderWidth]) + (moduleSeparatorWidth * [self numModulesDisplayed]) + [[myWindow appSettings] textRectHeight];
-//	
-//	// Find out the old dimension sum.
-//	for (i = 0; i < [b count]; i++) {
-//		XRGModule *moduleObj = [b objectAtIndex:i];
-//		oldDimensionSum += graphOrientationVertical ? [moduleObj currentSize].height : [moduleObj currentSize].width;
-//	}
-//	
-//	// Our multiplier takes us from the old module size to the new one.
-//	float multiplier = newDimensionSum / oldDimensionSum;
-//	
-//	// Populate our initial newDimensions.
-//	for (i = 0; i < [b count]; i++) {
-//		XRGModule *moduleObj = [b objectAtIndex:i];
-//		float workDimension = graphOrientationVertical ? [moduleObj currentSize].height : [moduleObj currentSize].width;
-//		newDimensions[i] = workDimension * multiplier;
-//	}
-//	
-//	// Need to check that after factoring with the multiplier that we don't hit below the minimum size.
-//	for (i = 0; i < [b count]; i++) {
-//		XRGModule *checkModuleObj = [b objectAtIndex:i];
-//		float workDimension = newDimensions[i];
-//		float minWorkValue = graphOrientationVertical ? [checkModuleObj minHeight] : [checkModuleObj minWidth];
-//		
-//		if (workDimension * multiplier < minWorkValue) {
-//			// We surpassed the minimum, adjust the module sizes by going through and finding the module with the biggest min size gap.
-//			int j;
-//			int indexToAdjust = -1;
-//			float adjustmentMaxSpan = 0;
-//			for (j = 0; j < [b count]; j++) {
-//				if (j == i) continue;
-//				XRGModule *adjustmentModuleObj = [b objectAtIndex:j];
-//				float thisAdjustmentSpan = newDimensions[j] - (graphOrientationVertical ? [adjustmentModuleObj minHeight] : [adjustmentModuleObj minWidth]);
-//				
-//				if (thisAdjustmentSpan > adjustmentMaxSpan) {
-//					indexToAdjust = j;
-//					adjustmentMaxSpan = thisAdjustmentSpan;
-//				}
-//			}
-//			
-//			if (indexToAdjust == -1) {
-//				// We shouldn't get here, but if so, then just shrink past the minimum size.
-//			}
-//			else {
-//				// We found a module to take some space away from.
-//				// How much do we subtract from the adjustedModule size?
-//				float amountToSubtract = minWorkValue - newDimensions[i];
-//				newDimensions[j] = newDimensions[j] - amountToSubtract;
-//				newDimensions[i] = minWorkValue;
-//			}
-//		}
-//	}
-//	
-//    // Let the modules know they are being resized and modify the frames for the new sizes.
-//    for (i = 0; i < [b count]; i++) {
-//		XRGModule *moduleObj = [b objectAtIndex:i];
-//		
-//        // as long as the reference exists in the module at this index, set the graph sizes, etc.
-//        if ([moduleObj reference] != nil) {
-//			NSSize adjustedGraphSize = [moduleObj currentSize];
-//			if (graphOrientationVertical) {
-//				adjustedGraphSize.width = newGraphSize.width;
-//				adjustedGraphSize.height = newDimensions[i];
-//			}
-//			else {
-//				adjustedGraphSize.width = newDimensions[i];
-//				adjustedGraphSize.height = newGraphSize.height;
-//			}
-//			
-//            [moduleObj setCurrentSize:adjustedGraphSize];
-//            [[moduleObj reference] setGraphSize:adjustedGraphSize];
-//            [[moduleObj reference] setFrameSize:adjustedGraphSize];
-//        }
-//    }
-//        
-//    NSPoint newOriginPoint = NSMakePoint([myWindow borderWidth], [myWindow borderWidth]);
-//    if (graphOrientationVertical) {
-//        for (i = [b count] - 1; i >= 0; i--) {
-//            // as long as the reference exists, update the module
-//            if ([[b objectAtIndex:i] reference] != nil) {
-//                [[[b objectAtIndex:i] reference] setFrameOrigin: newOriginPoint];
-//				newOriginPoint.y += [[b objectAtIndex:i] currentSize].height + moduleSeparatorWidth;
-//            }
-//        }
-//    }
-//    else {
-//        newOriginPoint.x += [[myWindow appSettings] textRectHeight] + moduleSeparatorWidth;
-//        for (i = 0; i < [b count]; i++) {
-//            // again, as long as the reference exists, update the module
-//            if ([[b objectAtIndex:i] reference] != nil) {
-//                [[[b objectAtIndex:i] reference] setFrameOrigin:newOriginPoint];
-//                newOriginPoint.x += [[b objectAtIndex:i] currentSize].width + moduleSeparatorWidth;
-//            }
-//        }
-//    } 
-//    
-//    [[myWindow contentView] setNeedsDisplay:YES];
 }
 
 - (void)graphFontChanged {
@@ -552,126 +421,151 @@
     }
 }
 
-- (float) resizeModuleNumber:(int)index byDelta:(float)delta {	
-	XRGModule *resizeModuleObj = nil, *adjacentModuleObj = nil;
-	NSSize newResizeModuleSize, newAdjacentModuleSize;
-	
-	int incrementer = self.graphOrientationVertical ? -1 : 1;
-	if (self.graphOrientationVertical) index = (int)[displayModules count] - 1 - index;
-	if (index >= 0 && index < [displayModules count]) {
-		resizeModuleObj = displayModules[index];
-		newResizeModuleSize = [resizeModuleObj currentSize];
-		
-		if (self.graphOrientationVertical) {
-			newResizeModuleSize.height += delta;
-			if (newResizeModuleSize.height < [resizeModuleObj minHeight]) {
-				delta += [resizeModuleObj minHeight] - newResizeModuleSize.height;
-				newResizeModuleSize.height = [resizeModuleObj minHeight]; 
-			}
-		}
-		else {
-			newResizeModuleSize.width += delta;
-			if (newResizeModuleSize.width < [resizeModuleObj minWidth]) {
-				delta -= [resizeModuleObj minWidth] - newResizeModuleSize.width;
-				newResizeModuleSize.width = [resizeModuleObj minWidth];
-			}
-		}
-	}
-	
-	int adjacentIndex = index + incrementer;
-	if (adjacentIndex >= 0 && adjacentIndex < [displayModules count]) {
-		adjacentModuleObj = displayModules[adjacentIndex];
-		newAdjacentModuleSize = [adjacentModuleObj currentSize];
-		
-		if (self.graphOrientationVertical) {
-			newAdjacentModuleSize.height -= delta;
-			if (newAdjacentModuleSize.height < [adjacentModuleObj minHeight]) {
-				newResizeModuleSize.height -= [adjacentModuleObj minHeight] - newAdjacentModuleSize.height;
-				newAdjacentModuleSize.height = [adjacentModuleObj minHeight]; 
-			}
-		}
-		else {
-			newAdjacentModuleSize.width -= delta;
-			if (newAdjacentModuleSize.width < [adjacentModuleObj minWidth]) {
-				newResizeModuleSize.width -= [adjacentModuleObj minWidth] - newAdjacentModuleSize.width;
-				newAdjacentModuleSize.width = [adjacentModuleObj minWidth]; 
-			}
-		}
-	}
-	
-	
-	if (resizeModuleObj && adjacentModuleObj) {
-		[resizeModuleObj setCurrentSize:newResizeModuleSize];
-		[[resizeModuleObj reference] setGraphSize:newResizeModuleSize];
-		[[resizeModuleObj reference] setFrameSize:newResizeModuleSize];	
-		
-		[adjacentModuleObj setCurrentSize:newAdjacentModuleSize];
-		[[adjacentModuleObj reference] setGraphSize:newAdjacentModuleSize];
-		[[adjacentModuleObj reference] setFrameSize:newAdjacentModuleSize];
-	}
-	
-	NSInteger i;
-	NSPoint newOriginPoint = NSMakePoint([myWindow borderWidth], [myWindow borderWidth]);
-	if (self.graphOrientationVertical) {
-		for (i = [displayModules count] - 1; i >= 0; i--) {
-			// as long as the reference exists, update the module
-			if ([displayModules[i] reference] != nil) {
-				[[displayModules[i] reference] setFrameOrigin: newOriginPoint];
-				newOriginPoint.y += [displayModules[i] currentSize].height + self.moduleSeparatorWidth;
-			}
-		}
-	}
-	else {
-		newOriginPoint.x += [[myWindow appSettings] textRectHeight] + self.moduleSeparatorWidth;
-		for (i = 0; i < [displayModules count]; i++) {
-			// again, as long as the reference exists, update the module
-			if ([displayModules[i] reference] != nil) {
-				[[displayModules[i] reference] setFrameOrigin:newOriginPoint];
-				newOriginPoint.x += [displayModules[i] currentSize].width + self.moduleSeparatorWidth;
-			}
-		}
-	} 
-	
-	[[myWindow contentView] setNeedsDisplay:YES];
-	
-	return delta;
+#pragma mark - Layout
+
+static NSString * const XRGModuleLayoutWeightsKey = @"moduleLayoutWeights";
+
+// Each displayed module gets a share of the stacking axis proportional to its weight (1 by default).
+// Weights change when a separator is dragged and are saved, so a custom layout survives window
+// resizes, orientation changes and relaunches.
+- (CGFloat)layoutWeightForModule:(XRGModule *)module {
+    NSDictionary *weights = [[NSUserDefaults standardUserDefaults] dictionaryForKey:XRGModuleLayoutWeightsKey];
+    id w = module.name ? weights[module.name] : nil;
+    double value = [w respondsToSelector:@selector(doubleValue)] ? [w doubleValue] : 1.0;
+    return (isfinite(value) && value > 0.01) ? value : 1.0;
 }
 
-- (NSArray *) resizeRects {
-	NSMutableArray *resizeRects = [NSMutableArray arrayWithCapacity:[displayModules count]];
-	
-	NSInteger startIndex = 0, doneIndex = 0, incrementer = 1;
-    NSPoint originPoint = NSMakePoint([myWindow borderWidth], [myWindow borderWidth]);
-	
-	if (self.graphOrientationVertical) {
-		startIndex = [displayModules count] - 1;
-		doneIndex = 0;
-		incrementer = -1;
-	}
-	else {
-		startIndex = 0;
-		doneIndex = [displayModules count] - 1;
-		originPoint.x += [[myWindow appSettings] textRectHeight] + self.moduleSeparatorWidth;
-		incrementer = 1;
-	}
-	
-	for (NSInteger i = startIndex; i != doneIndex; i += incrementer) {
-		// if there is a module object reference, then use this as a display module.
-		if ([displayModules[i] reference] != nil) {
-			NSSize moduleSize = [displayModules[i] currentSize];
+- (CGFloat)minimumAxisSizeForModule:(XRGModule *)module {
+    return ceil(self.graphOrientationVertical ? module.minHeight : module.minWidth);
+}
 
-			if (self.graphOrientationVertical) {
-				originPoint.y += moduleSize.height + self.moduleSeparatorWidth;
-				[resizeRects addObject:[NSValue valueWithRect:NSMakeRect(originPoint.x, originPoint.y - 2, moduleSize.width, self.moduleSeparatorWidth + 2)]];
-			}
-			else {
-				originPoint.x += moduleSize.width;
-				[resizeRects addObject:[NSValue valueWithRect:NSMakeRect(originPoint.x - 2, originPoint.y, self.moduleSeparatorWidth + 2, moduleSize.height)]];
-			}			
-		}
-	}
-	
-	return resizeRects;
+// Splits `available` points among the displayed modules by weight, never giving a module less than
+// its minimum (unless even the minimums don't fit, in which case the split is simply proportional).
+- (NSArray<NSNumber *> *)axisSizesForAvailableLength:(CGFloat)available {
+    NSInteger n = displayModules.count;
+    if (n == 0) return @[];
+
+    CGFloat weights[n], mins[n], sizes[n];
+    BOOL fixed[n];
+    CGFloat minTotal = 0;
+    for (NSInteger i = 0; i < n; i++) {
+        weights[i] = [self layoutWeightForModule:displayModules[i]];
+        mins[i] = [self minimumAxisSizeForModule:displayModules[i]];
+        fixed[i] = NO;
+        minTotal += mins[i];
+    }
+    BOOL enforceMinimums = available >= minTotal;
+
+    // Proportional split; each pass pins modules that fell below their minimum and redistributes the rest.
+    for (NSInteger pass = 0; pass <= n; pass++) {
+        CGFloat freeLength = available, freeWeight = 0;
+        for (NSInteger i = 0; i < n; i++) {
+            if (fixed[i]) freeLength -= mins[i]; else freeWeight += weights[i];
+        }
+        BOOL pinnedAny = NO;
+        for (NSInteger i = 0; i < n; i++) {
+            if (fixed[i]) { sizes[i] = mins[i]; continue; }
+            sizes[i] = freeWeight > 0 ? freeLength * weights[i] / freeWeight : 0;
+            if (enforceMinimums && sizes[i] < mins[i]) { fixed[i] = YES; pinnedAny = YES; }
+        }
+        if (!pinnedAny) break;
+    }
+
+    // Whole points.  Rounding the running total (not each size) keeps whole-point sizes exactly as
+    // they are, spreads the rounding evenly and makes the sizes add up to exactly `available`.
+    NSMutableArray<NSNumber *> *result = [NSMutableArray arrayWithCapacity:n];
+    CGFloat total = 0, previousEdge = 0;
+    for (NSInteger i = 0; i < n; i++) {
+        total += sizes[i];
+        CGFloat edge = (i == n - 1) ? round(available) : round(total);
+        [result addObject:@(MAX(0, edge - previousEdge))];
+        previousEdge = edge;
+    }
+
+    // Rounding can leave a module that sits right at its minimum a point short: take it from the
+    // module with the most room to spare.
+    if (enforceMinimums) {
+        for (NSInteger i = 0; i < n; i++) {
+            CGFloat shortBy = mins[i] - result[i].doubleValue;
+            if (shortBy <= 0) continue;
+            NSInteger donor = -1;
+            CGFloat bestSpare = 0;
+            for (NSInteger j = 0; j < n; j++) {
+                CGFloat spare = result[j].doubleValue - mins[j];
+                if (j != i && spare > bestSpare) { bestSpare = spare; donor = j; }
+            }
+            if (donor < 0) break;
+            CGFloat give = MIN(shortBy, bestSpare);
+            result[i] = @(result[i].doubleValue + give);
+            result[donor] = @(result[donor].doubleValue - give);
+        }
+    }
+    return result;
+}
+
+- (NSArray<NSValue *> *)separatorRects {
+    NSMutableArray<NSValue *> *rects = [NSMutableArray array];
+    NSMutableArray<XRGModule *> *shown = [NSMutableArray array];
+    for (XRGModule *m in displayModules) {
+        if (m.reference != nil) [shown addObject:m];
+    }
+
+    for (NSInteger i = 0; i + 1 < (NSInteger)shown.count; i++) {
+        NSRect a = shown[i].reference.frame;
+        NSRect b = shown[i + 1].reference.frame;
+        CGFloat slop = 3;    // make the thin gap easy to grab
+        if (self.graphOrientationVertical) {
+            // Module i is above module i + 1.
+            CGFloat top = NSMinY(a), bottom = NSMaxY(b);
+            [rects addObject:[NSValue valueWithRect:NSMakeRect(NSMinX(a), MIN(top, bottom) - slop, a.size.width, fabs(top - bottom) + 2 * slop)]];
+        }
+        else {
+            // Module i is to the left of module i + 1.
+            CGFloat left = NSMaxX(a), right = NSMinX(b);
+            [rects addObject:[NSValue valueWithRect:NSMakeRect(MIN(left, right) - slop, NSMinY(a), fabs(right - left) + 2 * slop, a.size.height)]];
+        }
+    }
+    return rects;
+}
+
+- (void)moveSeparatorAtIndex:(NSInteger)index byDelta:(CGFloat)delta {
+    NSInteger n = displayModules.count;
+    if (index < 0 || index + 1 >= n || delta == 0) return;
+
+    NSMutableArray<NSNumber *> *sizes = [NSMutableArray arrayWithCapacity:n];
+    for (XRGModule *m in displayModules) {
+        [sizes addObject:@(self.graphOrientationVertical ? m.currentSize.height : m.currentSize.width)];
+    }
+
+    CGFloat first = sizes[index].doubleValue, second = sizes[index + 1].doubleValue;
+    CGFloat firstMin = [self minimumAxisSizeForModule:displayModules[index]];
+    CGFloat secondMin = [self minimumAxisSizeForModule:displayModules[index + 1]];
+    // Clamp so neither neighbour goes below its minimum.
+    delta = MIN(delta, second - secondMin);
+    delta = MAX(delta, firstMin - first);
+    if (delta == 0) return;
+
+    sizes[index] = @(first + delta);
+    sizes[index + 1] = @(second - delta);
+
+    // The current sizes become the new weights.
+    NSMutableDictionary *weights = [NSMutableDictionary dictionary];
+    for (NSInteger i = 0; i < n; i++) {
+        if (displayModules[i].name) weights[displayModules[i].name] = @(MAX(1.0, sizes[i].doubleValue));
+    }
+    // Keep the weights of hidden modules, so showing one again doesn't reset the others.
+    NSDictionary *old = [[NSUserDefaults standardUserDefaults] dictionaryForKey:XRGModuleLayoutWeightsKey];
+    for (XRGModule *m in allModules) {
+        if (m.name && weights[m.name] == nil && old[m.name] != nil) weights[m.name] = old[m.name];
+    }
+    [[NSUserDefaults standardUserDefaults] setObject:weights forKey:XRGModuleLayoutWeightsKey];
+
+    [self windowChangedToSize:[myWindow frame].size];
+}
+
+- (void)resetModuleSizes {
+    [[NSUserDefaults standardUserDefaults] removeObjectForKey:XRGModuleLayoutWeightsKey];
+    [self windowChangedToSize:[myWindow frame].size];
 }
 
 @end

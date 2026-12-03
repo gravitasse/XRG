@@ -23,7 +23,22 @@ What's new in this rework
   details and has Show XRG Window, Preferences, Hide Menu Bar Meter and Quit, which makes it a good
   companion to hiding the Dock icon.
 
+**Resize and arrange it your way**
+- Drag any edge or corner of the window to resize it. The cursor changes when you're on an edge.
+- Drag the thin gap between two graphs to give one more room than the other. Your split is saved,
+  survives window resizes and relaunches, and **Layout → Equalize Graph Sizes** resets it.
+- Right-click anywhere → **Layout** to switch between Vertical (stacked) and Horizontal
+  (side by side) or to show and hide individual graphs.
+- Drag anywhere inside the window to move it. Double-click the title to collapse it.
+
 **Fixes**
+- Right-click menus now work on every graph. Their items used to have no target, so most of them
+  did nothing unless the XRG window happened to be the key window. Every graph's menu now also has
+  Theme, Layout, Preferences and Quit.
+- Resizing the borderless window was unreliable, and dragging the gaps between graphs had never been
+  implemented. Both are now handled by XRG itself.
+- Preferences comes to the front when opened from the window or the menu bar meter.
+- Network Utility (removed from macOS in Big Sur) is only offered where it still exists.
 - Weather: aviationweather.gov changed its API, and XRG's request had been rejected (HTTP 400), so the
   weather graph stayed empty. It now uses the current API and parses its one-report-per-line format.
 - Network loads now treat HTTP errors (404, 429, ...) as failures, so the weather module falls back

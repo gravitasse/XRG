@@ -378,7 +378,7 @@
 
     [myMenu addItem:[NSMenuItem separatorItem]];
     
-    return myMenu;
+    return [self finishContextMenu:myMenu];
 }
 
 - (void)emptyEvent:(NSEvent *)theEvent {

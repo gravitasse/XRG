@@ -51,6 +51,8 @@
 	
 	// Refresh the temperature settings to pick up any new sensors.
     [self.prefController setUpTemperaturePanel];
+    // XRG is usually not the active app when its window is clicked, so bring Preferences forward.
+    [NSApp activateIgnoringOtherApps:YES];
     [[self.prefController window] makeKeyAndOrderFront:sender];
 }
 
@@ -59,6 +61,8 @@
 
 	// Refresh the temperature settings to pick up any new sensors.
     [self.prefController setUpTemperaturePanel];
+    // XRG is usually not the active app when its window is clicked, so bring Preferences forward.
+    [NSApp activateIgnoringOtherApps:YES];
     [[self.prefController window] makeKeyAndOrderFront:self];
     
     if ([panelName isEqualTo:@"CPU"])              [self.prefController CPU:self];

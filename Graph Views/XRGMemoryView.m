@@ -286,7 +286,7 @@
     tMI = [[NSMenuItem alloc] initWithTitle:@"Open XRG Memory Preferences..." action:@selector(openMemoryPreferences:) keyEquivalent:@""];
     [myMenu addItem:tMI];
      
-    return myMenu;
+    return [self finishContextMenu:myMenu];
 }
 
 - (void)clearData:(NSEvent *)theEvent {

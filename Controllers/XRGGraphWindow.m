@@ -74,7 +74,10 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 		IONotificationPortRef thePortRef;
 		io_object_t notifier;
         
+        // XRG moves and resizes itself (see sendEvent:), so the system's own window dragging and
+        // edge resizing are turned off and can't fight with it.
         [self setMovable:NO];
+        self.styleMask &= ~NSWindowStyleMaskResizable;
 
 		powerConnection = IORegisterForSystemPower(NULL, &thePortRef, sleepNotification, &notifier );
 
@@ -297,6 +300,10 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
         
     [self.moduleManager setGraphOrientationVertical: [defs[XRG_graphOrientationVertical] boolValue]];
     [self setMinSize:[self.moduleManager getMinSize]];
+
+    // Resize and separator cursors.
+    [self setAcceptsMouseMovedEvents:YES];
+    [self updateTrackingForCursor];
 }
 
 void sleepNotification(void *refcon, io_service_t service, natural_t messageType, void *messageArgument) {
@@ -618,18 +625,27 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 }
 
 - (IBAction)setGraphOrientation:(id)sender {
+    [self setGraphOrientationVerticalTo:([sender indexOfSelectedItem] == 0)];	// 0 = vertical, 1 = horizontal
+}
+
+- (void)setGraphOrientationVerticalTo:(BOOL)vertical {
     bool wasMinimized = [self minimized];
     if (wasMinimized) {
         [self.backgroundView expandWindow];
     }
 
     bool graphCurrentlyVertical = [self.moduleManager graphOrientationVertical];
-	[self.moduleManager setGraphOrientationVertical:([sender indexOfSelectedItem] == 0)];	// 0 = vertical, 1 = horizontal
+	[self.moduleManager setGraphOrientationVertical:vertical];
     
-    if (graphCurrentlyVertical != [self.moduleManager graphOrientationVertical]) {        
+    if (graphCurrentlyVertical != [self.moduleManager graphOrientationVertical]) {
+        // Swap width and height, keeping the top-left corner where it is.
         NSRect tmpRect = NSMakeRect(self.frame.origin.x, self.frame.origin.y + self.frame.size.height - self.frame.size.width, self.frame.size.height, self.frame.size.width);
-        [self setMinSize:[self.moduleManager getMinSize]];
+        NSSize minSize = [self.moduleManager getMinSize];
+        tmpRect.size.width = MAX(tmpRect.size.width, minSize.width);
+        tmpRect.size.height = MAX(tmpRect.size.height, minSize.height);
+        [self setMinSize:minSize];
 		[self setFrame:tmpRect display:YES animate:YES];
+        [self.moduleManager windowChangedToSize:self.frame.size];
 	}
     
     // minimize view again if it was originally.
@@ -638,9 +654,8 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     }
     
     // We need to save this parameter right away.
-    NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
-	[defs setObject:([sender indexOfSelectedItem] == 0) ? @"YES" : @"NO" forKey:XRG_graphOrientationVertical];    
-    [defs synchronize];
+	[[NSUserDefaults standardUserDefaults] setObject:vertical ? @"YES" : @"NO" forKey:XRG_graphOrientationVertical];
+    [self.controller.prefController setUpGeneralPanel];
 }
 
 - (IBAction)setAntiAliasing:(id)sender {
@@ -704,6 +719,46 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 
 - (IBAction)setShowTotalBandwidthSinceLoad:(id)sender {
     [self.appSettings setShowTotalBandwidthSinceLoad:([sender state] == NSOnState)];
+}
+
+#pragma mark - Layout
+
++ (NSDictionary<NSString *, NSString *> *)moduleDisplayDefaultsKeys {
+    return @{
+        @"CPU":         XRG_showCPUGraph,
+        @"GPU":         XRG_showGPUGraph,
+        @"Memory":      XRG_showMemoryGraph,
+        @"Battery":     XRG_showBatteryGraph,
+        @"Temperature": XRG_showTemperatureGraph,
+        @"Network":     XRG_showNetworkGraph,
+        @"Disk":        XRG_showDiskGraph,
+        @"Weather":     XRG_showWeatherGraph,
+        @"Stock":       XRG_showStockGraph,
+    };
+}
+
+- (void)setModuleNamed:(NSString *)name displayed:(BOOL)displayed {
+    NSString *key = [XRGGraphWindow moduleDisplayDefaultsKeys][name];
+    if (key == nil) return;
+
+    // Never hide the last module: an empty window can't be laid out.
+    if (!displayed && [self.moduleManager numModulesDisplayed] <= 1 && [[self.moduleManager getModuleByName:name] isDisplayed]) {
+        NSBeep();
+        return;
+    }
+
+    [self.backgroundView expandWindow];
+    [self.moduleManager setModule:name isDisplayed:displayed];
+	[self setMinSize:[self.moduleManager getMinSize]];
+	[self checkWindowSize];
+    [self.moduleManager windowChangedToSize:[self frame].size];
+
+    [[NSUserDefaults standardUserDefaults] setObject:displayed ? @"YES" : @"NO" forKey:key];
+    [self.controller.prefController setUpGeneralPanel];
+}
+
+- (void)resetModuleSizes {
+    [self.moduleManager resetModuleSizes];
 }
 
 #pragma mark - Themes, graph style and menu bar meter
@@ -1038,50 +1093,224 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 }
 
 - (BOOL)isMovableByWindowBackground {
-	return YES;
+	// XRG moves itself in sendEvent: (with snapping); the system must not move it as well.
+	return NO;
+}
+
+#pragma mark - Moving, resizing and separator dragging
+
+typedef NS_OPTIONS(NSUInteger, XRGResizeEdges) {
+    XRGResizeEdgeNone   = 0,
+    XRGResizeEdgeLeft   = 1 << 0,
+    XRGResizeEdgeRight  = 1 << 1,
+    XRGResizeEdgeBottom = 1 << 2,
+    XRGResizeEdgeTop    = 1 << 3,
+};
+
+typedef NS_ENUM(NSInteger, XRGMouseOperation) {
+    XRGMouseOperationNone = 0,
+    XRGMouseOperationMove,
+    XRGMouseOperationResize,
+    XRGMouseOperationSeparator,
+};
+
+static XRGMouseOperation xrgMouseOperation = XRGMouseOperationNone;
+static XRGResizeEdges xrgResizeEdges = XRGResizeEdgeNone;
+static NSRect xrgFrameAtDragStart;
+static NSInteger xrgSeparatorIndex = -1;
+static NSPoint xrgLastSeparatorPoint;
+
+// How close to the window's edge (in points) a click has to be to resize instead of move.
+- (CGFloat)resizeGrabWidth {
+    return MAX(5.0, self.borderWidth + 2.0);
+}
+
+- (XRGResizeEdges)resizeEdgesAtPoint:(NSPoint)p {
+    if (self.minimized) return XRGResizeEdgeNone;
+
+    NSRect bounds = self.contentView.bounds;
+    CGFloat grab = [self resizeGrabWidth];
+    CGFloat corner = grab * 2.5;    // corners are easier to hit than the thin edges
+    XRGResizeEdges edges = XRGResizeEdgeNone;
+
+    BOOL nearLeft = p.x - NSMinX(bounds) < grab, nearRight = NSMaxX(bounds) - p.x < grab;
+    BOOL nearBottom = p.y - NSMinY(bounds) < grab, nearTop = NSMaxY(bounds) - p.y < grab;
+    BOOL cornerLeft = p.x - NSMinX(bounds) < corner, cornerRight = NSMaxX(bounds) - p.x < corner;
+    BOOL cornerBottom = p.y - NSMinY(bounds) < corner, cornerTop = NSMaxY(bounds) - p.y < corner;
+
+    if (nearLeft || ((nearBottom || nearTop) && cornerLeft)) edges |= XRGResizeEdgeLeft;
+    if (nearRight || ((nearBottom || nearTop) && cornerRight)) edges |= XRGResizeEdgeRight;
+    if (nearBottom || ((nearLeft || nearRight) && cornerBottom)) edges |= XRGResizeEdgeBottom;
+    if (nearTop || ((nearLeft || nearRight) && cornerTop)) edges |= XRGResizeEdgeTop;
+    return edges;
+}
+
+- (NSInteger)separatorIndexAtPoint:(NSPoint)p {
+    if (self.minimized) return -1;
+
+    NSArray<NSValue *> *rects = [self.moduleManager separatorRects];
+    for (NSInteger i = 0; i < (NSInteger)rects.count; i++) {
+        if (NSPointInRect(p, rects[i].rectValue)) return i;
+    }
+    return -1;
+}
+
+- (NSCursor *)cursorForResizeEdges:(XRGResizeEdges)edges {
+    if (edges == XRGResizeEdgeNone) return nil;
+
+    if (@available(macOS 15.0, *)) {
+        NSCursorFrameResizePosition position = 0;
+        if (edges & XRGResizeEdgeTop)    position |= NSCursorFrameResizePositionTop;
+        if (edges & XRGResizeEdgeBottom) position |= NSCursorFrameResizePositionBottom;
+        if (edges & XRGResizeEdgeLeft)   position |= NSCursorFrameResizePositionLeft;
+        if (edges & XRGResizeEdgeRight)  position |= NSCursorFrameResizePositionRight;
+        return [NSCursor frameResizeCursorFromPosition:position inDirections:NSCursorFrameResizeDirectionsAll];
+    }
+
+    BOOL horizontal = (edges & (XRGResizeEdgeLeft | XRGResizeEdgeRight)) != 0;
+    BOOL vertical = (edges & (XRGResizeEdgeTop | XRGResizeEdgeBottom)) != 0;
+    if (horizontal && !vertical) return [NSCursor resizeLeftRightCursor];
+    if (vertical && !horizontal) return [NSCursor resizeUpDownCursor];
+    return [NSCursor crosshairCursor];      // corners: no diagonal resize cursor before macOS 15
+}
+
+- (NSCursor *)separatorCursor {
+    return [self.moduleManager graphOrientationVertical] ? [NSCursor resizeUpDownCursor] : [NSCursor resizeLeftRightCursor];
+}
+
+- (void)updateCursorForPoint:(NSPoint)p {
+    if (xrgMouseOperation != XRGMouseOperationNone) return;
+
+    NSCursor *cursor = [self cursorForResizeEdges:[self resizeEdgesAtPoint:p]];
+    if (!cursor && [self separatorIndexAtPoint:p] >= 0) cursor = [self separatorCursor];
+    [(cursor ?: [NSCursor arrowCursor]) set];
+}
+
+- (void)updateTrackingForCursor {
+    NSView *view = self.contentView;
+    for (NSTrackingArea *area in view.trackingAreas) {
+        if (area.owner == self) [view removeTrackingArea:area];
+    }
+    NSTrackingArea *area = [[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                        options:(NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect)
+                                                          owner:self
+                                                       userInfo:nil];
+    [view addTrackingArea:area];
+}
+
+- (void)mouseMoved:(NSEvent *)event {
+    [self updateCursorForPoint:[event locationInWindow]];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    if (xrgMouseOperation == XRGMouseOperationNone) [[NSCursor arrowCursor] set];
+}
+
+- (NSRect)resizedFrameForMouse:(NSPoint)mouse {
+    NSRect frame = xrgFrameAtDragStart;
+    CGFloat dx = mouse.x - self.dragStart.x;
+    CGFloat dy = mouse.y - self.dragStart.y;
+    NSSize minSize = [self.moduleManager getMinSize];
+
+    if (xrgResizeEdges & XRGResizeEdgeRight) {
+        frame.size.width = MAX(minSize.width, xrgFrameAtDragStart.size.width + dx);
+    }
+    if (xrgResizeEdges & XRGResizeEdgeLeft) {
+        frame.size.width = MAX(minSize.width, xrgFrameAtDragStart.size.width - dx);
+        frame.origin.x = NSMaxX(xrgFrameAtDragStart) - frame.size.width;
+    }
+    if (xrgResizeEdges & XRGResizeEdgeTop) {
+        frame.size.height = MAX(minSize.height, xrgFrameAtDragStart.size.height + dy);
+    }
+    if (xrgResizeEdges & XRGResizeEdgeBottom) {
+        frame.size.height = MAX(minSize.height, xrgFrameAtDragStart.size.height - dy);
+        frame.origin.y = NSMaxY(xrgFrameAtDragStart) - frame.size.height;
+    }
+    return NSIntegralRect(frame);
 }
 
 - (void)sendEvent:(NSEvent *)theEvent {
     NSEventType type = [theEvent type];
-    NSRect theEventLocationInWindowRect = NSZeroRect;
-    theEventLocationInWindowRect.origin = [theEvent locationInWindow];
-    
+    NSPoint locationInWindow = [theEvent locationInWindow];
+    NSPoint mouseOnScreen = [self convertPointToScreen:locationInWindow];
+
     switch (type) {
         case NSEventTypeLeftMouseDown:
         {
-            // Check if the locationInWindow is around the window border.
-            if (NSPointInRect([theEvent locationInWindow], NSInsetRect(self.contentView.bounds, self.borderWidth, self.borderWidth))) {
-                self.draggingWindow = YES;
-                self.dragStart = [self convertRectToScreen:theEventLocationInWindowRect].origin;
-                self.originAtDragStart = [self frame].origin;
+            // A double click is the title bar's minimize/expand gesture: leave it to the views.
+            if (theEvent.clickCount > 1) break;
+
+            self.dragStart = mouseOnScreen;
+            self.originAtDragStart = self.frame.origin;
+            xrgFrameAtDragStart = self.frame;
+
+            XRGResizeEdges edges = [self resizeEdgesAtPoint:locationInWindow];
+            NSInteger separator = (edges == XRGResizeEdgeNone) ? [self separatorIndexAtPoint:locationInWindow] : -1;
+
+            if (edges != XRGResizeEdgeNone) {
+                xrgMouseOperation = XRGMouseOperationResize;
+                xrgResizeEdges = edges;
+                [[self cursorForResizeEdges:edges] set];
+                return;     // the views never see a resize
             }
-            break;
+            if (separator >= 0) {
+                xrgMouseOperation = XRGMouseOperationSeparator;
+                xrgSeparatorIndex = separator;
+                xrgLastSeparatorPoint = mouseOnScreen;
+                [[self separatorCursor] set];
+                return;
+            }
+
+            xrgMouseOperation = XRGMouseOperationMove;
+            self.draggingWindow = YES;
+            break;          // views still get the click (e.g. a double click on the title)
         }
 
         case NSEventTypeLeftMouseDragged:
         {
-            if (self.draggingWindow) {
-                NSPoint dragLoc = [self convertRectToScreen:theEventLocationInWindowRect].origin;
+            if (xrgMouseOperation == XRGMouseOperationResize) {
+                NSRect newFrame = [self resizedFrameForMouse:mouseOnScreen];
+                if (!NSEqualRects(newFrame, self.frame)) {
+                    [self setFrame:newFrame display:YES];
+                    [self.moduleManager windowChangedToSize:newFrame.size];
+                }
+                return;
+            }
+            if (xrgMouseOperation == XRGMouseOperationSeparator) {
+                CGFloat delta = [self.moduleManager graphOrientationVertical]
+                    ? xrgLastSeparatorPoint.y - mouseOnScreen.y     // dragging down grows the module above
+                    : mouseOnScreen.x - xrgLastSeparatorPoint.x;    // dragging right grows the module on the left
+                if (fabs(delta) >= 1) {
+                    [self.moduleManager moveSeparatorAtIndex:xrgSeparatorIndex byDelta:round(delta)];
+                    xrgLastSeparatorPoint = mouseOnScreen;
+                }
+                return;
+            }
+            if (xrgMouseOperation == XRGMouseOperationMove && self.draggingWindow) {
                 NSPoint newOrigin = self.originAtDragStart;
-                newOrigin.x += dragLoc.x - self.dragStart.x;
-                newOrigin.y += dragLoc.y - self.dragStart.y;
-                
-                // Snap.
-                newOrigin = [self snap:newOrigin];
-                
-                [self setFrameOrigin:newOrigin];
+                newOrigin.x += mouseOnScreen.x - self.dragStart.x;
+                newOrigin.y += mouseOnScreen.y - self.dragStart.y;
+                [self setFrameOrigin:[self snap:newOrigin]];
             }
             break;
         }
-            
+
         case NSEventTypeLeftMouseUp:
         {
-            if (self.draggingWindow) {
-                self.draggingWindow = NO;
+            XRGMouseOperation finished = xrgMouseOperation;
+            xrgMouseOperation = XRGMouseOperationNone;
+            xrgResizeEdges = XRGResizeEdgeNone;
+            xrgSeparatorIndex = -1;
+            self.draggingWindow = NO;
+
+            if (finished == XRGMouseOperationResize || finished == XRGMouseOperationSeparator) {
+                [self saveFrameUsingName:@"xrg_window"];
+                [self updateCursorForPoint:locationInWindow];
+                return;
             }
             break;
         }
-            
+
         default:
             break;
     }
