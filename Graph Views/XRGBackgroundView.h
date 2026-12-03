@@ -48,6 +48,11 @@
 
 @property NSString *hostname;
 
+/// Takes a CPU and memory reading for the minimized window's summary and redraws.
+- (void)updateSummary;
+/// "CPU 23%  Mem 61%", or nil before the first readings.
+- (NSString *)summaryString;
+
 @property NSTrackingArea *trackingArea;
 
 @property BOOL clickedMinimized;

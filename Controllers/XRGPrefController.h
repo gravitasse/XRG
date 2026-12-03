@@ -34,6 +34,9 @@
 	NSToolbar *toolbar;
     NSMutableDictionary *toolbarItems;
     NSView *currentView;
+    NSView *paneContainer;                  // the window's content view; holds the current pane, centered
+    NSButton *showUnknownSensorsCheckbox;   // found in TemperaturePrefView (it has no outlet)
+    NSPopUpButton *diskDevicePopUp;         // found in DiskPrefView (it has no outlet)
     IBOutlet NSView *GeneralPrefView;
     IBOutlet NSView *ColorPrefView;
     IBOutlet NSView *CPUPrefView;
@@ -152,6 +155,8 @@
 - (void)setUpDiskPanel;
 - (void)setUpWeatherPanel;
 - (void)setUpStockPanel;
+/// Loads every pane's controls from the current settings.
+- (void)setUpAllPanels;
 
 - (void)setUpWell:(NSColorWell *)well withTransparency:(NSSlider *)tSlider;
 - (void)setUpModuleSelection;

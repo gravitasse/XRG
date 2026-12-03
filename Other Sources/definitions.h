@@ -121,6 +121,7 @@ typedef struct network_interface_stats {
 #define XRG_networkInterface            @"networkInterface"
 
 #define XRG_diskGraphMode				@"diskGraphMode"
+#define XRG_diskDevice					@"diskDevice"
 
 #define XRG_ICAO						@"icao"
 #define XRG_secondaryWeatherGraph		@"secondaryWeatherGraph"

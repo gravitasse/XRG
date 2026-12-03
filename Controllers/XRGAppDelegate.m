@@ -50,8 +50,9 @@
 - (IBAction) showPrefs:(id)sender {
     [self loadPreferencesNibIfNeeded];
 	
-	// Refresh the temperature settings to pick up any new sensors.
-    [self.prefController setUpTemperaturePanel];
+    // Settings also change outside Preferences (graph menus, the meter menu, themes, new sensors and
+    // disks), so load every pane from the current settings each time the window is shown.
+    [self.prefController setUpAllPanels];
     // XRG is usually not the active app when its window is clicked, so bring Preferences forward.
     [NSApp activateIgnoringOtherApps:YES];
     [[self.prefController window] makeKeyAndOrderFront:sender];
@@ -60,8 +61,8 @@
 - (void) showPrefsWithPanel:(NSString *)panelName {
     [self loadPreferencesNibIfNeeded];
 
-	// Refresh the temperature settings to pick up any new sensors.
-    [self.prefController setUpTemperaturePanel];
+    // Load every pane from the current settings (see showPrefs:).
+    [self.prefController setUpAllPanels];
     // XRG is usually not the active app when its window is clicked, so bring Preferences forward.
     [NSApp activateIgnoringOtherApps:YES];
     [[self.prefController window] makeKeyAndOrderFront:self];
@@ -161,6 +162,8 @@
 
 // Cleanup when the application is quit by the user.
 - (void)applicationWillTerminate:(NSNotification *)aNotification {
+    // Quitting doesn't close windows, so save what was changed in an open Preferences window.
+    if (self.prefController.window.isVisible) [self.prefController save:self];
     [self.xrgGraphWindow cleanupBeforeExiting];
 }
 

@@ -103,6 +103,7 @@
 		self.stickyWindow                = YES;
 		self.netGraphMode                = 0;
 		self.diskGraphMode               = 0;
+		self.diskDevice                  = @"All";
 		self.dropShadow                  = NO;
 		self.showTotalBandwidthSinceBoot = YES;
 		self.showTotalBandwidthSinceLoad = YES;

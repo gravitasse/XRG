@@ -182,14 +182,15 @@ typedef NS_ENUM(NSInteger, XRGAppearanceMode) {
 - (IBAction)setMemoryCheckbox:(id)sender;
 
 - (IBAction)setTempUnits:(id)sender;
-- (IBAction)setTempFG1Location:(NSMenuItem *)sender;
-- (IBAction)setTempFG2Location:(NSMenuItem *)sender;
-- (IBAction)setTempFG3Location:(NSMenuItem *)sender;
+- (IBAction)setTempFG1Location:(id)sender;
+- (IBAction)setTempFG2Location:(id)sender;
+- (IBAction)setTempFG3Location:(id)sender;
 
 - (IBAction)setNetGraphMode:(id)sender;
 - (IBAction)setNetworkInterface:(id)sender;
 
 - (IBAction)setDiskGraphMode:(id)sender;
+- (IBAction)setDiskDevice:(id)sender;
 
 - (IBAction)setICAO:(id)sender;
 - (IBAction)setSecondaryWeatherGraph:(id)sender;

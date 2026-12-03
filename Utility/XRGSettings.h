@@ -91,6 +91,8 @@ typedef NS_ENUM(NSInteger, XRGTemperatureUnits) {
 @property BOOL			checkForUpdates;
 @property NSInteger		netGraphMode;
 @property NSInteger		diskGraphMode;
+/// "All", or the BSD name of one whole disk ("disk0") whose activity the disk graph shows.
+@property NSString		*diskDevice;
 @property BOOL			dropShadow;
 @property BOOL			showTotalBandwidthSinceBoot;
 @property BOOL			showTotalBandwidthSinceLoad;

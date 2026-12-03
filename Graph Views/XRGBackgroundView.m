@@ -36,10 +36,49 @@
 #import "XRGAppDelegate.h"
 #import "XRGPrefController.h"
 #import <sys/sysctl.h>
+#import <mach/mach.h>
 
-@implementation XRGBackgroundView
+// CPU use since the previous call, 0–1, for the minimized window's summary.  -1 until there are two samples.
+static double XRGSummaryCPUFraction(void) {
+    static host_cpu_load_info_data_t previous;
+    static BOOL havePrevious = NO;
+    host_cpu_load_info_data_t load;
+    mach_msg_type_number_t count = HOST_CPU_LOAD_INFO_COUNT;
+    if (host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, (host_info_t)&load, &count) != KERN_SUCCESS) return -1;
+
+    double fraction = -1;
+    if (havePrevious) {
+        uint32_t busy = (load.cpu_ticks[CPU_STATE_USER] - previous.cpu_ticks[CPU_STATE_USER]) +
+                        (load.cpu_ticks[CPU_STATE_SYSTEM] - previous.cpu_ticks[CPU_STATE_SYSTEM]) +
+                        (load.cpu_ticks[CPU_STATE_NICE] - previous.cpu_ticks[CPU_STATE_NICE]);
+        uint32_t idle = load.cpu_ticks[CPU_STATE_IDLE] - previous.cpu_ticks[CPU_STATE_IDLE];
+        if (busy + idle > 0) fraction = (double)busy / (double)(busy + idle);
+    }
+    previous = load;
+    havePrevious = YES;
+    return fraction;
+}
+
+// Memory in use (app + wired + compressed, as Activity Monitor counts it), 0–1, or -1.
+static double XRGSummaryMemoryFraction(void) {
+    vm_statistics64_data_t vm;
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm, &count) != KERN_SUCCESS) return -1;
+    UInt64 total = NSProcessInfo.processInfo.physicalMemory;
+    if (total == 0) return -1;
+    UInt64 appPages = vm.internal_page_count > vm.purgeable_count ? vm.internal_page_count - vm.purgeable_count : 0;
+    UInt64 used = (appPages + vm.wire_count + vm.compressor_page_count) * (UInt64)vm_kernel_page_size;
+    return MIN(1.0, (double)used / (double)total);
+}
+
+@implementation XRGBackgroundView {
+    double lastSummaryCPU;
+    double lastSummaryMemory;
+}
 
 - (void)awakeFromNib {
+    lastSummaryCPU = -1;
+    lastSummaryMemory = -1;
     [super awakeFromNib];
     
     parentWindow = (XRGGraphWindow *)[self window]; 
@@ -155,7 +194,11 @@
     [gc setShouldAntialias:YES];
 
     NSString *title = [appSettings windowTitle];
-    if (!title || [title isEqualToString:@""]) {
+    NSString *summary = ([parentWindow minimized] && [appSettings showSummary]) ? [self summaryString] : nil;
+    if (summary) {
+        [summary drawInRect:titleRect withAttributes:[appSettings alignCenterAttributes]];
+    }
+    else if (!title || [title isEqualToString:@""]) {
 		[self.hostname drawInRect:titleRect withAttributes:[appSettings alignCenterAttributes]];
     }
     else {
@@ -163,6 +206,26 @@
     }
     
     [gc setShouldAntialias:YES];
+}
+
+// "CPU 23%  Mem 61%": what the title bar shows while the window is minimized, if Show Summary
+// Statistics is on.  It falls back to the title until there is a reading.
+// Readings are taken on the graph timer (updateSummary), so the CPU figure covers a whole interval.
+- (void)updateSummary {
+    double cpu = XRGSummaryCPUFraction();
+    if (cpu >= 0) lastSummaryCPU = cpu;
+    lastSummaryMemory = XRGSummaryMemoryFraction();
+    [self setNeedsDisplay:YES];
+}
+
+- (NSString *)summaryString {
+    double memory = lastSummaryMemory;
+    if (lastSummaryCPU < 0 || memory < 0) return nil;
+
+    NSString *full = [NSString stringWithFormat:@"CPU %.0f%%  Mem %.0f%%", lastSummaryCPU * 100, memory * 100];
+    CGFloat available = [parentWindow minimized] ? [self bounds].size.width - 2 * [parentWindow borderWidth] : CGFLOAT_MAX;
+    if ([full sizeWithAttributes:[appSettings alignCenterAttributes]].width <= available) return full;
+    return [NSString stringWithFormat:@"%.0f%% %.0f%%", lastSummaryCPU * 100, memory * 100];
 }
 
 - (void)getHostname {
@@ -203,7 +266,8 @@
 }
 
 - (void)mouseDownAction:(NSEvent *)theEvent { 
-    if ([appSettings windowLevel] == kCGDesktopWindowLevel) [NSApp preventWindowOrdering];
+    // A Background-level window stays behind other windows when clicked.
+    if ([appSettings windowLevel] == -1) [NSApp preventWindowOrdering];
  	NSInteger originalWindowLevel = [parentWindow level];
 	viewPointClicked = [self convertPoint:[theEvent locationInWindow] fromView:nil];
 
@@ -293,17 +357,7 @@
     
     // Put the window level back where it was.
     if ([appSettings foregroundWhenExpanding]) {
-        if ([appSettings windowLevel] == 0)
-        {
-            [parentWindow setLevel:NSNormalWindowLevel];
-        }
-        else if ([appSettings windowLevel] == 1)
-        {
-            [parentWindow setLevel:NSFloatingWindowLevel];
-        }
-        else {
-            [parentWindow setLevel:kCGDesktopWindowLevel];
-        }
+        [parentWindow setWindowLevelHelper:[appSettings windowLevel]];
     }
 	
 	// Save in the preferences.
@@ -342,7 +396,7 @@
         [parentWindow setMinSize:[moduleManager getMinSize]];
     }
         
-    if ([appSettings foregroundWhenExpanding] && [appSettings autoExpandGraph]) 
+    if ([appSettings foregroundWhenExpanding])
         [parentWindow setLevel:NSFloatingWindowLevel];
 
     // Finally, resize the window.

@@ -49,6 +49,12 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     [defaults registerDefaults:[self getDefaultPrefs]];
 }
 
+- (void)awakeFromNib {
+    [super awakeFromNib];
+    // The nib sets hasShadow after init, over the saved setting, so apply it again.
+    [self setHasShadow:self.appSettings.dropShadow];
+}
+
 - (instancetype)initWithContentRect:(NSRect)contentRect styleMask:(NSWindowStyleMask)aStyle backing:(NSBackingStoreType)bufferingType defer:(BOOL)flag {
 	if (self = [super initWithContentRect:contentRect styleMask:aStyle backing:bufferingType defer:flag]) {
 		// Initialize the settings class
@@ -178,6 +184,7 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     appDefs[XRG_networkInterface] = @"All";
 
     appDefs[XRG_diskGraphMode] = @"0";
+    appDefs[XRG_diskDevice] = @"All";
 
     appDefs[XRG_ICAO] = @"KMOP";
     appDefs[XRG_secondaryWeatherGraph] = @"1";
@@ -274,6 +281,7 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     [self.appSettings setNetworkInterface:            defs[XRG_networkInterface]];
 
     [self.appSettings setDiskGraphMode:          [defs[XRG_diskGraphMode] intValue]];
+    [self.appSettings setDiskDevice:             [defs[XRG_diskDevice] length] ? defs[XRG_diskDevice] : @"All"];
 
     [self.appSettings setStockSymbols:           defs[XRG_stockSymbols]];
     [self.appSettings setStockGraphTimeFrame:    [defs[XRG_stockGraphTimeFrame] intValue]];
@@ -380,6 +388,8 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 
 - (void)graphUpdate:(NSTimer *)aTimer {
     [self.moduleManager graphUpdate];
+    // The minimized window's title bar can show live CPU and memory use.
+    if (self.minimized && self.appSettings.showSummary) [self.backgroundView updateSummary];
 }
 
 - (void)fastUpdate:(NSTimer *)aTimer {
@@ -402,75 +412,39 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 ///// Action Methods /////
 
 - (IBAction)setShowCPUGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"CPU" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"CPU" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowGPUGraph:(id)sender {
-	[self.backgroundView expandWindow];
-	[self.moduleManager setModule:@"GPU" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-	[self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"GPU" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowMemoryGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Memory" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"Memory" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowBatteryGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Battery" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"Battery" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowTemperatureGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Temperature" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"Temperature" displayed:([sender state] == NSOnState)];
 }
 
-- (IBAction)setShowNetGraph:(id)sender {    
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Network" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-   [self.moduleManager windowChangedToSize:[self frame].size];
+- (IBAction)setShowNetGraph:(id)sender {
+    [self setModuleNamed:@"Network" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowDiskGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Disk" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"Disk" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowWeatherGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Weather" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"Weather" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setShowStockGraph:(id)sender {
-    [self.backgroundView expandWindow];
-    [self.moduleManager setModule:@"Stock" isDisplayed:([sender state] == NSOnState)];
-	[self setMinSize:[self.moduleManager getMinSize]];
-	[self checkWindowSize];
-    [self.moduleManager windowChangedToSize:[self frame].size];
+    [self setModuleNamed:@"Stock" displayed:([sender state] == NSOnState)];
 }
 
 - (IBAction)setWindowTitle:(id)sender {
@@ -555,8 +529,9 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 }
 
 - (IBAction)setDropShadow:(id)sender {
-    [self.parentWindow setHasShadow:([sender state] == NSOnState)];
     [self.appSettings setDropShadow:([sender state] == NSOnState)];
+    [self setHasShadow:self.appSettings.dropShadow];
+    [self invalidateShadow];
 }
 
 - (IBAction)setAutoExpandGraph:(id)sender {
@@ -569,6 +544,8 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 
 - (IBAction)setShowSummary:(id)sender {
     [self.appSettings setShowSummary:([sender state] == NSOnState)];
+    if (self.appSettings.showSummary) [self.backgroundView updateSummary];
+    [self.backgroundView setNeedsDisplay:YES];
 }
 
 - (IBAction)setMinimizeUpDown:(id)sender {
@@ -606,6 +583,7 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     // Never hide the last module: an empty window can't be laid out.
     if (!displayed && [self.moduleManager numModulesDisplayed] <= 1 && [[self.moduleManager getModuleByName:name] isDisplayed]) {
         NSBeep();
+        [self.controller.prefController setUpGeneralPanel];   // turn the checkbox back on
         return;
     }
 
@@ -856,23 +834,31 @@ static void *XRGAppearanceObservationContext = &XRGAppearanceObservationContext;
     [self.memoryView setNeedsDisplay:YES];
 }
 
+// The sensor key of the chosen menu item.  "None" has no key, and when it's chosen the pop-up
+// button, not the item, sends the action.
+static NSString *XRGSensorKeyFromSender(id sender) {
+    NSMenuItem *item = [sender isKindOfClass:[NSPopUpButton class]] ? [(NSPopUpButton *)sender selectedItem] : sender;
+    id key = [item isKindOfClass:[NSMenuItem class]] ? item.representedObject : nil;
+    return [key isKindOfClass:[NSString class]] ? key : nil;
+}
+
 - (IBAction)setTempUnits:(id)sender {
     [self.appSettings setTempUnits: [sender indexOfSelectedItem]];
     [self.temperatureView setNeedsDisplay:YES];
 }
 
-- (IBAction)setTempFG1Location:(NSMenuItem *)sender {
-    [self.appSettings setTempFG1Location:sender.representedObject];
+- (IBAction)setTempFG1Location:(id)sender {
+    [self.appSettings setTempFG1Location:XRGSensorKeyFromSender(sender)];
     [self.temperatureView setNeedsDisplay:YES];
 }
 
-- (IBAction)setTempFG2Location:(NSMenuItem *)sender {
-    [self.appSettings setTempFG2Location:sender.representedObject];
+- (IBAction)setTempFG2Location:(id)sender {
+    [self.appSettings setTempFG2Location:XRGSensorKeyFromSender(sender)];
     [self.temperatureView setNeedsDisplay:YES];
 }
 
-- (IBAction)setTempFG3Location:(NSMenuItem *)sender {
-    [self.appSettings setTempFG3Location:sender.representedObject];
+- (IBAction)setTempFG3Location:(id)sender {
+    [self.appSettings setTempFG3Location:XRGSensorKeyFromSender(sender)];
     [self.temperatureView setNeedsDisplay:YES];
 }
 
@@ -893,6 +879,12 @@ static void *XRGAppearanceObservationContext = &XRGAppearanceObservationContext;
         else
             [self.appSettings setNetworkInterface:@"All"];
     }
+}
+
+- (IBAction)setDiskDevice:(id)sender {
+    NSString *device = [sender indexOfSelectedItem] <= 0 ? @"All" : [sender titleOfSelectedItem];
+    [self.appSettings setDiskDevice:device];
+    [self.diskView diskDeviceChanged];
 }
 
 - (IBAction)setDiskGraphMode:(id)sender {
@@ -954,19 +946,11 @@ static void *XRGAppearanceObservationContext = &XRGAppearanceObservationContext;
 
 ///// Action Helpers /////
 
-- (void)setWindowLevelHelper:(NSInteger)index
-{
-    if (index == 0)
-    {
-        [self setLevel:NSNormalWindowLevel];
-    }
-    else if (index == 1)
-    {
-        [self setLevel:NSFloatingWindowLevel];
-    }
-    else {
-        [self setLevel:kCGBackstopMenuLevel];
-    }
+- (void)setWindowLevelHelper:(NSInteger)index {
+    // -1 Background (behind other apps' windows, above the desktop), 0 Normal, 1 Foreground (floating).
+    if (index == 1)       [self setLevel:NSFloatingWindowLevel];
+    else if (index == -1) [self setLevel:kCGBackstopMenuLevel];
+    else                  [self setLevel:NSNormalWindowLevel];
 }
 
 - (NSColor *)colorForTag:(NSInteger)aTag {

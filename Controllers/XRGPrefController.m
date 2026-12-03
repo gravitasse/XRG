@@ -30,6 +30,8 @@
 #import "XRGGraphWindow.h"
 #import "definitions.h"
 
+static NSString * const XRGWeatherStationListURL = @"https://download.gauchosoft.com/xrg/stations.txt";
+
 @implementation XRGPrefController
 - (void)awakeFromNib {
     // Create a toolbar
@@ -131,12 +133,13 @@
     [toolbar setDelegate:self];
 	[toolbar setSelectedItemIdentifier:@"General"];
 	[window setTitle:@"General Preferences"];
+    if (@available(macOS 11.0, *)) {
+        // The standard Settings look: centered icons under the title, all nine of them visible.
+        window.toolbarStyle = NSWindowToolbarStylePreference;
+    }
 
     // set the GeneralPrefView as the default
-    NSRect standardSize = [GeneralPrefView frame];
-    [window setContentView:GeneralPrefView];
-    [window setContentSize:standardSize.size];
-    currentView = GeneralPrefView;
+    [self showPane:GeneralPrefView animate:NO];
     
     // turn off the customization palette.  
     [toolbar setAllowsUserCustomization:NO];
@@ -154,6 +157,10 @@
     self.xrgGraphWindow = [(XRGAppDelegate *)[NSApp delegate] xrgGraphWindow];
     
     // Initialize the panel outlets
+    [self setUpAllPanels];
+}
+
+- (void)setUpAllPanels {
     [self setUpGeneralPanel];
     [self setUpColorPanel];
     [self setUpCPUPanel];
@@ -163,6 +170,16 @@
     [self setUpDiskPanel];
     [self setUpWeatherPanel];
     [self setUpStockPanel];
+}
+
+// Finds a control the nib has no outlet for.
+static id XRGFindSubview(NSView *root, BOOL (^match)(NSView *view)) {
+    for (NSView *sub in root.subviews) {
+        if (match(sub)) return sub;
+        id found = XRGFindSubview(sub, match);
+        if (found) return found;
+    }
+    return nil;
 }
 
 - (IBAction)save:(id)sender {
@@ -280,6 +297,7 @@
 
     [defs setInteger:[netGraphMode selectedRow] forKey:XRG_netGraphMode];
     [defs setInteger:[diskGraphMode selectedRow] forKey:XRG_diskGraphMode];
+    [defs setObject:self.xrgGraphWindow.appSettings.diskDevice ?: @"All" forKey:XRG_diskDevice];
     
     // save the minNetGraphScale
     int sInt = [[netMinGraphScaleValue stringValue] intValue];
@@ -483,12 +501,15 @@
     [generalAutoExpandGraph setAction:@selector(setAutoExpandGraph:)];
 	[generalAutoExpandGraph setState:self.xrgGraphWindow.appSettings.autoExpandGraph ? NSOnState : NSOffState];
 	
-    // Setup foreground when expanding
+    // Setup foreground when expanding (the nib's title is a little too wide for its box)
+    [generalForegroundWhenExpanding setTitle:@"Bring Graph Window Forward when Expanding"];
     [generalForegroundWhenExpanding setTarget:self.xrgGraphWindow];
     [generalForegroundWhenExpanding setAction:@selector(setForegroundWhenExpanding:)];
 	[generalForegroundWhenExpanding setState:self.xrgGraphWindow.appSettings.foregroundWhenExpanding ? NSOnState : NSOffState];
 	
-    // Setup show summary
+    // Setup show summary (shown in the minimized window's title bar)
+    [generalShowSummary setEnabled:YES];
+    [generalShowSummary setToolTip:@"While the graph window is minimized, its title bar shows CPU and memory use."];
     [generalShowSummary setTarget:self.xrgGraphWindow];
     [generalShowSummary setAction:@selector(setShowSummary:)];
 	[generalShowSummary setState:self.xrgGraphWindow.appSettings.showSummary ? NSOnState : NSOffState];
@@ -626,6 +647,15 @@
     [tempFG2Location setAction:@selector(setTempFG2Location:)];
     [tempFG3Location setAction:@selector(setTempFG3Location:)];
     
+    if (!showUnknownSensorsCheckbox) {
+        showUnknownSensorsCheckbox = XRGFindSubview(TemperaturePrefView, ^BOOL(NSView *v) {
+            return [v isKindOfClass:[NSButton class]] && [[(NSButton *)v title] isEqualToString:@"Show Unknown Sensors"];
+        });
+        showUnknownSensorsCheckbox.target = self;
+        showUnknownSensorsCheckbox.action = @selector(setShowUnknownSensors:);
+    }
+    showUnknownSensorsCheckbox.state = [XRGTemperatureView showUnknownSensors] ? NSControlStateValueOn : NSControlStateValueOff;
+
     [tempUnits removeAllItems];
     [tempUnits addItemWithTitle:@"Fahrenheit"];
     [tempUnits addItemWithTitle:@"Celsius"];
@@ -759,12 +789,31 @@
     [diskGraphMode setTarget:self.xrgGraphWindow];
     [diskGraphMode setAction:@selector(setDiskGraphMode:)];
     [diskGraphMode selectCellAtRow:self.xrgGraphWindow.appSettings.diskGraphMode column:0];
+
+    // Device to monitor: every disk, or one of the whole disks attached now.
+    if (!diskDevicePopUp) {
+        diskDevicePopUp = XRGFindSubview(DiskPrefView, ^BOOL(NSView *v) { return [v isKindOfClass:[NSPopUpButton class]]; });
+        diskDevicePopUp.target = self.xrgGraphWindow;
+        diskDevicePopUp.action = @selector(setDiskDevice:);
+        diskDevicePopUp.enabled = YES;
+        diskDevicePopUp.toolTip = @"Graph the activity of every disk, or of one disk.  Run \"diskutil list\" in Terminal to see which disk is which.";
+    }
+    [diskDevicePopUp removeAllItems];
+    [diskDevicePopUp addItemWithTitle:@"All Disks"];
+    NSString *device = self.xrgGraphWindow.appSettings.diskDevice;
+    NSMutableArray<NSString *> *names = [[XRGDiskView diskDeviceNames] mutableCopy];
+    // Keep a chosen disk in the list while it's disconnected, so the setting isn't silently lost.
+    if (device.length && ![device isEqualToString:@"All"] && ![names containsObject:device]) [names addObject:device];
+    for (NSString *name in names) [diskDevicePopUp addItemWithTitle:name];
+    if (device.length && ![device isEqualToString:@"All"]) [diskDevicePopUp selectItemWithTitle:device];
+    else [diskDevicePopUp selectItemAtIndex:0];
 }
 
 - (void)setUpWeatherPanel {
     NSInteger selection;
     
     // Setup ICAO
+    [ICAOCode setToolTip:@"The four-letter ICAO code of a nearby airport weather station, such as KSBA.  See the Station Listing."];
     [ICAOCode setTarget:self.xrgGraphWindow];
     [ICAOCode setAction:@selector(setICAO:)];
     if ([self.xrgGraphWindow.appSettings ICAO] != nil)
@@ -773,9 +822,12 @@
         [ICAOCode setStringValue:@""];
         
     // Setup station list link
-    NSString *htmlString = @"<a href=\"https://www.aviationweather.gov/docs/metar/stations.txt\" style=\"font-family: -apple-system\">Station Listing</a>";
-	const char *cString = [htmlString cStringUsingEncoding:NSASCIIStringEncoding];
-	[weatherStationListLink setAttributedTitle:[[NSAttributedString alloc] initWithHTML:[NSData dataWithBytes:cString length:strlen(cString)] documentAttributes:nil]];
+    // Shown as a link; it opens the same list openWeatherStationList: opens.
+    NSDictionary *linkAttributes = @{NSForegroundColorAttributeName: [NSColor linkColor],
+                                     NSUnderlineStyleAttributeName: @(NSUnderlineStyleSingle),
+                                     NSFontAttributeName: [NSFont systemFontOfSize:[NSFont smallSystemFontSize]]};
+    [weatherStationListLink setAttributedTitle:[[NSAttributedString alloc] initWithString:@"Station Listing" attributes:linkAttributes]];
+    [weatherStationListLink setToolTip:XRGWeatherStationListURL];
     [weatherStationListLink setTarget:self];
     [weatherStationListLink setAction:@selector(openWeatherStationList:)];
 
@@ -1028,20 +1080,33 @@
 
 // Here are the action methods for the toolbar buttons.
 
-// This method will change the window size from one view to another and display the new view.
--(void) switchWindowFromView:oldView toView:newView {
-    NSRect newWindowSize = [newView frame];
-    newWindowSize.origin.x = [window frame].origin.x;
-    newWindowSize.origin.y = [window frame].origin.y + [oldView frame].size.height - newWindowSize.size.height;
-    newWindowSize.size.width = MAX(newWindowSize.size.width, 500);
-    newWindowSize.size.height = [window frame].size.height - [oldView frame].size.height + newWindowSize.size.height;
+// Every pane is shown centered in a content view at least this wide, so the toolbar never has to
+// hide items behind its overflow chevron.
+static const CGFloat XRGPrefsMinimumWidth = 780;
 
-    NSRect oldViewSize = [oldView frame];
-    
-    [oldView removeFromSuperview];
-    [window setFrame:newWindowSize display:YES animate:YES];
-    [window setContentView:newView];
-    [oldView setFrameSize:oldViewSize.size];
+// Shows newView, resizing the window around it and keeping its top edge where it is.
+- (void)showPane:(NSView *)newView animate:(BOOL)animate {
+    if (!paneContainer) {
+        paneContainer = [[NSView alloc] initWithFrame:NSZeroRect];
+        [window setContentView:paneContainer];
+    }
+    [currentView removeFromSuperview];
+
+    NSSize paneSize = newView.frame.size;
+    NSSize contentSize = NSMakeSize(MAX(paneSize.width, XRGPrefsMinimumWidth), paneSize.height);
+    NSRect frame = [window frameRectForContentRect:NSMakeRect(0, 0, contentSize.width, contentSize.height)];
+    frame.origin.x = window.frame.origin.x;
+    frame.origin.y = NSMaxY(window.frame) - frame.size.height;
+    [window setFrame:frame display:YES animate:(animate && window.isVisible)];
+
+    newView.frame = NSMakeRect(floor((contentSize.width - paneSize.width) / 2), 0, paneSize.width, paneSize.height);
+    newView.autoresizingMask = NSViewMinXMargin | NSViewMaxXMargin;
+    [paneContainer addSubview:newView];
+    currentView = newView;
+}
+
+-(void) switchWindowFromView:oldView toView:newView {
+    [self showPane:newView animate:YES];
 }
 
 -(IBAction) General:(id)sender {
@@ -1121,15 +1186,18 @@
         [self switchWindowFromView:currentView toView:StockPrefView];
         currentView = StockPrefView;
 		[window setTitle:@"Stock Preferences"];
- 		[toolbar setSelectedItemIdentifier:@"Stock"];
+		[toolbar setSelectedItemIdentifier:@"Stocks"];
 	}
 }
 
 -(IBAction) openWeatherStationList:(id)sender {
-    [NSTask 
-        launchedTaskWithLaunchPath:@"/usr/bin/open"
-        arguments:@[@"https://download.gauchosoft.com/xrg/stations.txt"]
-    ];
+    [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:XRGWeatherStationListURL]];
+}
+
+- (IBAction)setShowUnknownSensors:(NSButton *)sender {
+    [[NSUserDefaults standardUserDefaults] setBool:(sender.state == NSControlStateValueOn) forKey:XRG_tempShowUnknownSensors];
+    [self setUpTemperaturePanel];   // the sensor lists change
+    [self.xrgGraphWindow.temperatureView setNeedsDisplay:YES];
 }
 
 // These last methods are required for the toolbar
