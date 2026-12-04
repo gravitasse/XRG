@@ -56,6 +56,12 @@ extern NSString * const XRGUpdateRepository;
 /// Preferences, and stays quiet unless there is a new version the user hasn't skipped.
 - (void)checkAutomaticallyIfDue;
 
+/// Keeps Sparkle's automatic check preference synchronized with Preferences -> General.
+- (void)setAutomaticChecksEnabled:(BOOL)enabled;
+
+/// YES when Sparkle 2 is compiled in and SUPublicEDKey + SUFeedURL are configured.
+- (BOOL)isSparkleConfigured;
+
 @end
 
 NS_ASSUME_NONNULL_END

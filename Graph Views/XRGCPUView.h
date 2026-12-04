@@ -46,6 +46,10 @@
     NSInteger                   numSamples;
 }
 
+@property (nonatomic, readonly) XRGCPUMiner *CPUMiner;
+@property (nonatomic, readonly) XRGProcessMiner *processMiner;
+@property (nonatomic) BOOL forceFastUpdate;
+
 - (void)setGraphSize:(NSSize)newSize;
 - (void)setWidth:(NSInteger)newWidth;
 - (void)updateMinSize;

@@ -76,4 +76,9 @@
 - (NSArray *)dataForCPU:(NSInteger)cpuNumber;
 - (NSArray *)combinedData;
 
+- (CGFloat)immediateUserForCPU:(NSInteger)cpu;
+- (CGFloat)immediateSystemForCPU:(NSInteger)cpu;
+- (CGFloat)immediateNiceForCPU:(NSInteger)cpu;
+- (CGFloat)immediateTotalForCPU:(NSInteger)cpu;
+
 @end

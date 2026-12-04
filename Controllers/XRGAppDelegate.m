@@ -29,6 +29,8 @@
 #import "XRGCompat.h"
 #import "XRGGraphWindow.h"
 #import "XRGWindowFrame.h"
+#import "XRG3DWindowController.h"
+#import "definitions.h"
 
 @interface XRGAppDelegate ()
 @property (strong) NSArray *preferencesNibObjects;
@@ -73,6 +75,7 @@
     else if ([panelName isEqualTo:@"Stocks"])      [self.prefController Stocks:self];
     else if ([panelName isEqualTo:@"General"])     [self.prefController General:self];
     else if ([panelName isEqualTo:@"Appearance"])  [self.prefController Colors:self];
+    else if ([panelName isEqualTo:@"3DMode"])      [self.prefController ThreeDMode:self];
 
     [self presentWindow:[self.prefController window]];
 }
@@ -160,6 +163,13 @@
     }
 
     [self addCheckForUpdatesToAppMenu];
+    [self add3DModeToWindowMenu];
+
+    if ([[NSUserDefaults standardUserDefaults] boolForKey:XRG_3DEnabled]) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [[XRG3DWindowController sharedController] open3DMode];
+        });
+    }
 
     // The automatic update check waits until XRG has settled in after launch.
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -177,6 +187,10 @@
     [[XRGUpdateChecker sharedChecker] checkNow];
 }
 
+- (IBAction)toggle3DMode:(id)sender {
+    [[XRG3DWindowController sharedController] toggle3DMode];
+}
+
 // Adds "Check for Updates..." under "About XRG" in the app menu.
 - (void)addCheckForUpdatesToAppMenu {
     NSMenu *appMenu = NSApp.mainMenu.itemArray.firstObject.submenu;
@@ -189,6 +203,23 @@
         if ([[appMenu itemAtIndex:i].title hasPrefix:@"About"]) { aboutIndex = i; break; }
     }
     [appMenu insertItem:item atIndex:aboutIndex + 1];
+}
+
+// Adds "Toggle 3D Mode" (Cmd+3) to the Window menu.
+- (void)add3DModeToWindowMenu {
+    NSMenu *windowMenu = nil;
+    for (NSMenuItem *top in NSApp.mainMenu.itemArray) {
+        if ([top.title isEqualToString:@"Window"]) {
+            windowMenu = top.submenu;
+            break;
+        }
+    }
+    if (!windowMenu || [windowMenu indexOfItemWithTarget:self andAction:@selector(toggle3DMode:)] >= 0) return;
+
+    NSMenuItem *item = [[NSMenuItem alloc] initWithTitle:@"Toggle 3D Mode" action:@selector(toggle3DMode:) keyEquivalent:@"3"];
+    item.target = self;
+    [windowMenu insertItem:[NSMenuItem separatorItem] atIndex:0];
+    [windowMenu insertItem:item atIndex:0];
 }
 
 // Cleanup when the application is quit by the user.

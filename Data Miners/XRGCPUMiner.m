@@ -334,4 +334,24 @@
 	return a;
 }
 
+- (CGFloat)immediateUserForCPU:(NSInteger)cpu {
+    if (cpu < 0 || cpu >= self.numberOfCPUs || !immediateUser) return 0.0;
+    return immediateUser[cpu];
+}
+
+- (CGFloat)immediateSystemForCPU:(NSInteger)cpu {
+    if (cpu < 0 || cpu >= self.numberOfCPUs || !immediateSystem) return 0.0;
+    return immediateSystem[cpu];
+}
+
+- (CGFloat)immediateNiceForCPU:(NSInteger)cpu {
+    if (cpu < 0 || cpu >= self.numberOfCPUs || !immediateNice) return 0.0;
+    return immediateNice[cpu];
+}
+
+- (CGFloat)immediateTotalForCPU:(NSInteger)cpu {
+    if (cpu < 0 || cpu >= self.numberOfCPUs || !immediateTotal) return 0.0;
+    return immediateTotal[cpu];
+}
+
 @end

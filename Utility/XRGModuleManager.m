@@ -405,6 +405,19 @@
             [[obj reference] graphUpdate:nil];
         }
     }
+
+    if (self.forceHardwareModulesUpdate) {
+        static NSSet<NSString *> *hardwareNames = nil;
+        static dispatch_once_t onceToken;
+        dispatch_once(&onceToken, ^{
+            hardwareNames = [NSSet setWithObjects:@"CPU", @"GPU", @"Memory", @"Battery", @"Temperature", @"Network", @"Disk", nil];
+        });
+        for (XRGModule *module in allModules) {
+            if (!module.isDisplayed && !module.alwaysDoesGraphUpdate && module.doesGraphUpdate && module.reference != nil && module.name != nil && [hardwareNames containsObject:module.name]) {
+                [module.reference graphUpdate:nil];
+            }
+        }
+    }
 }
 
 - (void)fastUpdate {
@@ -417,6 +430,13 @@
         obj = displayModules[i];
         if ([obj doesFastUpdate] && [obj reference] != nil) {
             [[obj reference] fastUpdate:nil];
+        }
+    }
+
+    if (self.forceHardwareModulesUpdate) {
+        XRGModule *cpuModule = [self getModuleByName:@"CPU"];
+        if (cpuModule && !cpuModule.isDisplayed && cpuModule.doesFastUpdate && cpuModule.reference != nil) {
+            [cpuModule.reference fastUpdate:nil];
         }
     }
 }

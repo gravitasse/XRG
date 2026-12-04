@@ -67,9 +67,12 @@
 	graphSize = tmpSize;
 }
 
+- (XRGGPUMiner *)graphicsMiner {
+    return graphicsMiner;
+}
+
 - (void)setWidth:(int)newWidth {
-	int newNumSamples = newWidth;
-	if (newNumSamples < 0) return;
+	int newNumSamples = MAX(newWidth, 1);
 	
 	numSamples = newNumSamples;
 	

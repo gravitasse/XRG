@@ -27,6 +27,13 @@
 #import "XRGUpdateChecker.h"
 #import "definitions.h"
 
+#if __has_include(<Sparkle/Sparkle.h>)
+#import <Sparkle/Sparkle.h>
+#define XRG_HAS_SPARKLE 1
+#else
+#define XRG_HAS_SPARKLE 0
+#endif
+
 NSString * const XRGUpdateRepository = @"gravitasse/XRG";
 
 static NSString * const XRGLastUpdateCheckKey = @"lastUpdateCheckDate";
@@ -35,6 +42,9 @@ static const NSTimeInterval XRGAutomaticCheckInterval = 24 * 60 * 60;
 static const NSUInteger XRGMaxReleaseNotesLength = 4000;
 
 @interface XRGUpdateChecker ()
+#if XRG_HAS_SPARKLE
+@property (nonatomic, strong, nullable) SPUStandardUpdaterController *sparkleController;
+#endif
 @property (nonatomic) BOOL checkInProgress;
 @end
 
@@ -45,6 +55,47 @@ static const NSUInteger XRGMaxReleaseNotesLength = 4000;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ checker = [[XRGUpdateChecker alloc] init]; });
     return checker;
+}
+
+- (instancetype)init {
+    self = [super init];
+    if (self) {
+#if XRG_HAS_SPARKLE
+        if ([self isSparkleConfigured]) {
+            _sparkleController = [[SPUStandardUpdaterController alloc] initWithStartingUpdater:YES
+                                                                               updaterDelegate:nil
+                                                                            userDriverDelegate:nil];
+            BOOL autoChecks = [[NSUserDefaults standardUserDefaults] boolForKey:XRG_checkForUpdates];
+            _sparkleController.updater.automaticallyChecksForUpdates = autoChecks;
+        }
+#endif
+    }
+    return self;
+}
+
+- (BOOL)isSparkleConfigured {
+#if XRG_HAS_SPARKLE
+    NSDictionary *info = [[NSBundle mainBundle] infoDictionary];
+    NSString *edKey = [info[@"SUPublicEDKey"] isKindOfClass:[NSString class]]
+        ? [info[@"SUPublicEDKey"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+        : @"";
+    NSString *feedURL = [info[@"SUFeedURL"] isKindOfClass:[NSString class]]
+        ? [info[@"SUFeedURL"] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]
+        : @"";
+    return (edKey.length > 0 && feedURL.length > 0);
+#else
+    return NO;
+#endif
+}
+
+- (void)setAutomaticChecksEnabled:(BOOL)enabled {
+#if XRG_HAS_SPARKLE
+    if (self.sparkleController) {
+        self.sparkleController.updater.automaticallyChecksForUpdates = enabled;
+    }
+#else
+    (void)enabled;
+#endif
 }
 
 #pragma mark - Versions
@@ -88,12 +139,26 @@ static const NSUInteger XRGMaxReleaseNotesLength = 4000;
 #pragma mark - Checking
 
 - (void)checkNow {
+#if XRG_HAS_SPARKLE
+    if (self.sparkleController) {
+        [NSApp activateIgnoringOtherApps:YES];
+        [self.sparkleController checkForUpdates:nil];
+        return;
+    }
+#endif
     [self checkUserInitiated:YES];
 }
 
 - (void)checkAutomaticallyIfDue {
     NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
-    if (![defs boolForKey:XRG_checkForUpdates]) return;
+    BOOL enabled = [defs boolForKey:XRG_checkForUpdates];
+#if XRG_HAS_SPARKLE
+    if (self.sparkleController) {
+        self.sparkleController.updater.automaticallyChecksForUpdates = enabled;
+        return;
+    }
+#endif
+    if (!enabled) return;
 
     NSDate *last = [defs objectForKey:XRGLastUpdateCheckKey];
     if ([last isKindOfClass:[NSDate class]] && -[last timeIntervalSinceNow] < XRGAutomaticCheckInterval) return;

@@ -118,11 +118,21 @@
     [self setNeedsDisplay:YES];
 }
 
+- (XRGCPUMiner *)CPUMiner {
+    return CPUMiner;
+}
+
+- (XRGProcessMiner *)processMiner {
+    return processMiner;
+}
+
 - (void)fastUpdate:(NSTimer *)aTimer {
-    if ([appSettings fastCPUUsage]) {
+    if ([appSettings fastCPUUsage] || self.forceFastUpdate) {
         [CPUMiner fastUpdate:aTimer];
 
-        [self setNeedsDisplay:YES];
+        if ([appSettings fastCPUUsage]) {
+            [self setNeedsDisplay:YES];
+        }
     }
 }
 

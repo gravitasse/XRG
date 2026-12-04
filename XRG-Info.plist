@@ -54,6 +54,16 @@
 	</dict>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2002-2023 Gaucho Software, LLC. All rights reserved.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>XRG uses the microphone only when you select Audio STFT (Microphone) in 3D Waterfall mode.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>XRG captures system audio only when you select Audio STFT (System Audio) in 3D Waterfall mode.</string>
+	<key>SUFeedURL</key>
+	<string>https://github.com/gravitasse/XRG/releases/latest/download/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>YlvZxNDnNqzVBncCx7aXafh3vuspKr0J65muOvOBVJQ=</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>

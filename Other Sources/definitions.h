@@ -74,6 +74,19 @@ typedef struct network_interface_stats {
 #define XRG_customPaletteLight          @"customPaletteLight"   // custom colors used in light mode (.xtf dictionary)
 #define XRG_customPaletteDark           @"customPaletteDark"    // custom colors used in dark mode (.xtf dictionary)
 
+#define XRG_3DEnabled                   @"xrg3DEnabled"
+#define XRG_3DEngine                    @"xrg3DEngine"
+#define XRG_3DWindowBehavior            @"xrg3DWindowBehavior"
+#define XRG_3DSceneMode                 @"xrg3DSceneMode"
+#define XRG_3DVisualStyle               @"xrg3DVisualStyle"
+#define XRG_3DWaterfallSource           @"xrg3DWaterfallSource"
+#define XRG_3DWaterfallStyle            @"xrg3DWaterfallStyle"
+#define XRG_3DColormap                  @"xrg3DColormap"
+#define XRG_3DTargetFPS                 @"xrg3DTargetFPS"
+#define XRG_3DBloomEnabled              @"xrg3DBloomEnabled"
+#define XRG_3DAutoPauseHidden           @"xrg3DAutoPauseHidden"
+#define XRG_3DWindowFrame               @"xrg3DWindowFrame"
+
 #define XRG_backgroundColor				@"backgroundColor"
 #define XRG_graphBGColor				@"graphBGColor"
 #define XRG_graphFG1Color				@"graphFG1Color"

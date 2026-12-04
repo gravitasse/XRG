@@ -38,6 +38,7 @@
     NSButton *showUnknownSensorsCheckbox;   // found in TemperaturePrefView (it has no outlet)
     NSPopUpButton *diskDevicePopUp;         // found in DiskPrefView (it has no outlet)
     NSButton *openAtLoginCheckbox;          // added to GeneralPrefView in code
+    NSView *ThreeDPrefView;                 // built in code for Preferences -> 3D Mode
     IBOutlet NSView *GeneralPrefView;
     IBOutlet NSView *ColorPrefView;
     IBOutlet NSView *CPUPrefView;
@@ -156,6 +157,7 @@
 - (void)setUpDiskPanel;
 - (void)setUpWeatherPanel;
 - (void)setUpStockPanel;
+- (void)setUp3DPanel;
 /// Loads every pane's controls from the current settings.
 - (void)setUpAllPanels;
 
@@ -181,6 +183,7 @@
 - (IBAction)Disk:(id)sender;
 - (IBAction)Weather:(id)sender;
 - (IBAction)Stocks:(id)sender;
+- (IBAction)ThreeDMode:(id)sender;
 - (IBAction)setFont:(id)sender;
 
 - (IBAction)openWeatherStationList:(id)sender;

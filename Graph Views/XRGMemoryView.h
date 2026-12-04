@@ -39,6 +39,8 @@
     XRGMemoryMiner              *memoryMiner;
 	XRGProcessMiner				*processMiner;
 }
+@property (nonatomic, readonly) XRGMemoryMiner *memoryMiner;
+
 - (void)setGraphSize:(NSSize)newSize;
 - (void)setWidth:(int)newWidth;
 - (void)updateMinSize;

@@ -5,17 +5,19 @@ XRG
 network, disk, weather and stocks in a compact window you can park at the edge of your screen.
 
 This is a modernized fork of [mikepj/XRG](https://github.com/mikepj/XRG) (original project:
-[gaucho.software/xrg](https://gaucho.software/xrg/)). Version 3.3 adds a new look, themes,
+[gaucho.software/xrg](https://gaucho.software/xrg/)). Version 3.3 introduced a new look, themes,
 light and dark mode, a menu bar meter, working menus and resizing, a full Preferences overhaul,
-Open at Login and a universal (Apple silicon + Intel) build. XRG is free software under the GNU GPL v2; see
-[LICENSE](LICENSE).
+Open at Login and a universal (Apple silicon + Intel) build; Version 3.4 adds an optional 3D Mode
+with selectable Three.js and Native Metal renderers, a Real-Time Waterfall Spectrogram (telemetry
+and live audio STFT), and Sparkle 2 EdDSA in-app updates. XRG is free software under the GNU GPL v2;
+see [LICENSE](LICENSE).
 
 ![XRG in the Neon Night, Synthwave, Deep Ocean (light) and Neon Night (light) themes](docs/themes.png)
 
 Download
 --------
 
-Get **XRG-3.3.3.zip** from the [latest release](https://github.com/gravitasse/XRG/releases/latest),
+Get **XRG-3.4.0.zip** from the [latest release](https://github.com/gravitasse/XRG/releases/latest),
 unzip it and move `XRG.app` to Applications.
 
 The app is ad-hoc signed and not notarized, so the first time you open it, right-click `XRG.app` and
@@ -31,6 +33,27 @@ Requirements
 - One universal `XRG.app` that runs natively on both kinds of Mac.
 - Apple silicon: macOS 11 Big Sur or later.
 - Intel: macOS 10.13 High Sierra or later.
+
+What's new in 3.4
+-----------------
+
+- **3D Mode (`⌘3`)** — Press **`⌘3`**, right-click → **Open 3D Mode**, or use the menu bar meter
+  to open 3D Mode as a separate stage window, hide the 2D strip while open, or replace the main
+  window in-place.
+- **Two selectable 3D rendering engines** — Choose in **Preferences → 3D Mode** between
+  **Three.js (`WebGPU` / `WebGL2` auto-fallback)** (offline `WKWebView` bundle) and **Native Metal**
+  (`MTKView` with offscreen HDR bloom for low memory overhead).
+- **Archorus System Topology & 3D Time-Ribbons** — Live 3D view of CPU cores, GPU/VRAM, memory,
+  disk, network, thermal sensors/fans, battery, and top processes with **Tactical Neon**,
+  **Polyhedra**, **Hollow Wireframe**, and **Thermal Heat** styles, plus extruded 3D history ribbons.
+- **Real-Time Waterfall Spectrogram** — Switch between System Telemetry (*System Spectrum*,
+  *CPU Core Cascade*, *Thermal Topography*) and live **`Accelerate/vDSP` 2048-point Audio STFT**
+  (*Microphone / Line-In* or macOS 14.2+ *System Audio* via Core Audio Process Tap), with *3D Mesh*,
+  *Neon Ridges*, and *Top-Down 2D* styles and 5 colormaps. Press **`H`** to toggle Cinema Mode.
+- **Sparkle 2 in-app updates** — Integrates **Sparkle 2.9.6** for EdDSA-verified in-app updates
+  (`SUPublicEDKey` + `appcast.xml`), falling back to checking GitHub Releases directly when no
+  Appcast key is active. See [docs/3D_AND_SPARKLE.md](docs/3D_AND_SPARKLE.md) for setup, local
+  testing, and the future Sparkle 2.10+ / macOS 12+ upgrade path.
 
 What's new in 3.3
 -----------------
@@ -93,8 +116,9 @@ fixed:
 
 **Check for Updates**
 - **Check for Updates…** is in the XRG menu, the right-click menu and the menu bar meter's menu. It
-  looks at this project's [GitHub Releases](https://github.com/gravitasse/XRG/releases) and shows
-  what's new, with **Download**, **Skip This Version** and **Later**.
+  uses **Sparkle 2** (`2.9.6`) for EdDSA-verified in-app updates via `appcast.xml` (see
+  [docs/3D_AND_SPARKLE.md](docs/3D_AND_SPARKLE.md)), and falls back to checking
+  [GitHub Releases](https://github.com/gravitasse/XRG/releases) directly if EdDSA signing is disabled.
 - XRG also checks by itself at most once a day if "Check for updates" is on in Preferences → General.
 
 <a id="open-at-login"></a>**Open at Login** (new in 3.3.1)
@@ -143,19 +167,30 @@ scheme (or Product → Archive) to get a universal app. Or from Terminal:
       CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= build
 
 The app is written to `build/Build/Products/Release/XRG.app`, and `lipo -archs` on
-`XRG.app/Contents/MacOS/XRG` lists `x86_64 arm64`. With "My Mac" as the destination, or without
+`XRG.app/Contents/MacOS/XRG` lists `x86_64 arm64`. For ad-hoc Terminal builds with Hardened
+Runtime, re-sign the bundle so embedded `Sparkle.framework` matches the app's ad-hoc identity:
+
+    /usr/bin/codesign --force --deep --sign - build/Build/Products/Release/XRG.app
+
+With "My Mac" as the destination, or without
 `-destination`, Xcode builds only your Mac's own architecture, and Debug builds are always native-only.
 To try the Intel build on an Apple silicon Mac, run `arch -x86_64 XRG.app/Contents/MacOS/XRG`.
+
+Rebuilding the offline Three.js bundle (`Resources/3D/`, only needed if editing `3D/web/src/`):
+
+    npm --prefix 3D/web install
+    npm --prefix 3D/web run build
 
 Run the unit tests with `Tests/run-tests.sh`.
 
 Releasing
 ---------
 
-Push a version tag, for example `git tag -a v3.3.4 -m "XRG 3.3.4" && git push origin v3.3.4`. The
+Push a version tag, for example `git tag -a v3.4.0 -m "XRG 3.4.0" && git push origin v3.4.0`. The
 Release workflow (`.github/workflows/release.yml`) runs the tests, builds a universal ad-hoc-signed
-`XRG.app` with the tag as its version and attaches `XRG-<version>.zip` to a GitHub Release. That
-release is what **Check for Updates…** finds.
+`XRG.app` with the tag as its version, and attaches `XRG-<version>.zip`, `.sha256`, and a Sparkle
+EdDSA-signed `appcast.xml` (using the `SPARKLE_EDDSA_PRIVATE_KEY` repository secret) to the GitHub
+Release. That release and appcast are what **Check for Updates…** uses.
 
 Known limitations
 -----------------

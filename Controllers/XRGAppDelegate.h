@@ -47,5 +47,6 @@
 - (XRGModuleManager *)moduleManager;
 
 - (IBAction)checkForUpdates:(id)sender;
+- (IBAction)toggle3DMode:(id)sender;
 
 @end

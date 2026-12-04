@@ -54,14 +54,38 @@ jobs:
           fi
 
       - name: Check and package
+        env:
+          SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           app=build/Build/Products/Release/XRG.app
           lipo -archs "$app/Contents/MacOS/XRG" | grep -q arm64
           lipo -archs "$app/Contents/MacOS/XRG" | grep -q x86_64
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist"
-          codesign --verify --deep "$app"
-          ditto -c -k --keepParent "$app" "XRG-${{ steps.version.outputs.version }}.zip"
-          shasum -a 256 "XRG-${{ steps.version.outputs.version }}.zip" | tee "XRG-${{ steps.version.outputs.version }}.zip.sha256"
+          # Re-sign embedded Sparkle.framework and XRG.app with the same ad-hoc identity so Hardened Runtime loads Sparkle cleanly
+          /usr/bin/codesign --force --deep --sign - "$app"
+          /usr/bin/codesign --verify --deep "$app"
+          ditto -c -k --keepParent "$app" "XRG-$VERSION.zip"
+          shasum -a 256 "XRG-$VERSION.zip" | tee "XRG-$VERSION.zip.sha256"
+
+          # Generate Sparkle EdDSA signature & appcast.xml when SPARKLE_EDDSA_PRIVATE_KEY is configured
+          if [ -n "$SPARKLE_EDDSA_PRIVATE_KEY" ]; then
+            sign_bin="$(find build/SourcePackages/artifacts -name sign_update -type f 2>/dev/null | head -n 1)"
+            if [ -x "$sign_bin" ]; then
+              ed_sig="$(printf '%s' "$SPARKLE_EDDSA_PRIVATE_KEY" | "$sign_bin" --ed-key-file - -p "XRG-$VERSION.zip")"
+              zip_len="$(stat -f%z "XRG-$VERSION.zip")"
+              pub_date="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')"
+              repo="${GITHUB_REPOSITORY:-gravitasse/XRG}"
+              printf '<?xml version="1.0" encoding="utf-8"?>\n' > appcast.xml
+              printf '<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">\n' >> appcast.xml
+              printf '  <channel>\n    <title>XRG Updates</title>\n    <item>\n' >> appcast.xml
+              printf '      <title>XRG %s</title>\n      <pubDate>%s</pubDate>\n' "$VERSION" "$pub_date" >> appcast.xml
+              printf '      <sparkle:version>%s</sparkle:version>\n      <sparkle:shortVersionString>%s</sparkle:shortVersionString>\n' "$VERSION" "$VERSION" >> appcast.xml
+              printf '      <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>\n' >> appcast.xml
+              printf '      <enclosure url="https://github.com/%s/releases/download/%s/XRG-%s.zip" length="%s" type="application/octet-stream" sparkle:edSignature="%s" />\n' "$repo" "${GITHUB_REF_NAME:-v$VERSION}" "$VERSION" "$zip_len" "$ed_sig" >> appcast.xml
+              printf '    </item>\n  </channel>\n</rss>\n' >> appcast.xml
+            fi
+          fi
 
       - name: Keep the zip as a build artifact
         uses: actions/upload-artifact@v4
@@ -70,6 +94,7 @@ jobs:
           path: |
             XRG-${{ steps.version.outputs.version }}.zip
             XRG-${{ steps.version.outputs.version }}.zip.sha256
+            appcast.xml
 
       - name: Attach to the GitHub Release
         if: github.ref_type == 'tag'
@@ -82,9 +107,13 @@ jobs:
           **Installing:** unzip and move XRG.app to Applications. This build is ad-hoc signed (not
           notarized), so the first time, right-click XRG.app and choose **Open**, then **Open** again.
           EOF
+          assets=("XRG-$VERSION.zip" "XRG-$VERSION.zip.sha256")
+          if [ -f appcast.xml ]; then
+            assets+=("appcast.xml")
+          fi
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" "XRG-$VERSION.zip" "XRG-$VERSION.zip.sha256" --clobber
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" "XRG-$VERSION.zip" "XRG-$VERSION.zip.sha256" \
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
               --title "XRG $VERSION" --generate-notes --notes-file install-notes.md
           fi

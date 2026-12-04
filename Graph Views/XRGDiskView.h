@@ -75,6 +75,10 @@
 /// Call after the "Device to monitor" setting changes: restarts the counters so the graph doesn't spike.
 - (void)diskDeviceChanged;
 
+@property (nonatomic, readonly) UInt64 currentReadBytesPerSec;
+@property (nonatomic, readonly) UInt64 currentWriteBytesPerSec;
+@property (nonatomic, readonly) UInt64 maxDiskBytesPerSec;
+
 - (NSString *)readBytesString;
 - (NSString *)writeBytesString;
 

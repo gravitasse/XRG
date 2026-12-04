@@ -104,7 +104,7 @@ static NSString *bsdNameOfDriver(io_registry_entry_t driver);
 
 - (void)setWidth:(int)newWidth {
     int i;
-    int newNumSamples = newWidth;
+    int newNumSamples = MAX(newWidth, 1);
     maxVal = 0;
     
     if (values) {
@@ -495,6 +495,18 @@ static NSString *bsdNameOfDriver(io_registry_entry_t driver);
 
 - (void)mouseUp:(NSEvent *)theEvent {
     [parentWindow mouseUp:theEvent];
+}
+
+- (UInt64)currentReadBytesPerSec {
+    return readBytes;
+}
+
+- (UInt64)currentWriteBytesPerSec {
+    return writeBytes;
+}
+
+- (UInt64)maxDiskBytesPerSec {
+    return maxVal;
 }
 
 - (NSString *)readBytesString {

@@ -35,6 +35,7 @@
 #import "XRGGenericView.h"
 #import "XRGAppDelegate.h"
 #import "XRGCommon.h"
+#import "XRG3DWindowController.h"
 #import <mach/mach.h>
 #import <sys/sysctl.h>
 
@@ -286,6 +287,11 @@ static const CGFloat XRGStatusImageHeight = 16.0;
     item.target = self;
     [menu addItem:item];
 
+    BOOL is3DOpen = [XRG3DWindowController sharedController].is3DOpen;
+    item = [[NSMenuItem alloc] initWithTitle:(is3DOpen ? @"Close 3D Mode" : @"Open 3D Mode") action:@selector(toggle3DMode:) keyEquivalent:@"3"];
+    item.target = self;
+    [menu addItem:item];
+
     item = [[NSMenuItem alloc] initWithTitle:@"Check for Updates…" action:@selector(checkForUpdates:) keyEquivalent:@""];
     item.target = self;
     [menu addItem:item];
@@ -334,6 +340,10 @@ static const CGFloat XRGStatusImageHeight = 16.0;
         [background setClickedMinimized:NO];
         [background expandWindow];
     }
+}
+
+- (void)toggle3DMode:(id)sender {
+    [[XRG3DWindowController sharedController] toggle3DMode];
 }
 
 - (void)checkForUpdates:(id)sender {

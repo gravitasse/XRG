@@ -38,6 +38,8 @@
 	XRGGPUMiner            *graphicsMiner;
 }
 
+@property (nonatomic, readonly) XRGGPUMiner *graphicsMiner;
+
 - (void)setGraphSize:(NSSize)newSize;
 - (void)setWidth:(int)newWidth;
 - (void)updateMinSize;

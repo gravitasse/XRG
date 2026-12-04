@@ -25,6 +25,7 @@
 //
 
 #import "XRGGraphWindow.h"
+#import "XRG3DWindowController.h"
 #import "XRGWindowFrame.h"
 #import "XRGUpdateChecker.h"
 #import "XRGCompat.h"
@@ -226,6 +227,18 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     appDefs[XRG_stockShowChange] = @"YES";
     appDefs[XRG_showDJIA] = @"YES";
 
+    appDefs[XRG_3DEnabled] = @NO;
+    appDefs[XRG_3DEngine] = @(XRG3DEngineThreeJS);
+    appDefs[XRG_3DWindowBehavior] = @(XRG3DWindowBehaviorSeparateStage);
+    appDefs[XRG_3DSceneMode] = @(XRG3DSceneModeTopology);
+    appDefs[XRG_3DVisualStyle] = @(XRG3DVisualStyleTacticalNeon);
+    appDefs[XRG_3DWaterfallSource] = @(XRG3DWaterfallSourceSystemSpectrum);
+    appDefs[XRG_3DWaterfallStyle] = @(XRG3DWaterfallStyleMesh3D);
+    appDefs[XRG_3DColormap] = @(XRG3DColormapXRGTheme);
+    appDefs[XRG_3DTargetFPS] = @60;
+    appDefs[XRG_3DBloomEnabled] = @YES;
+    appDefs[XRG_3DAutoPauseHidden] = @YES;
+
     return appDefs;
 }
 
@@ -342,6 +355,8 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 
     // Light/dark palettes, following macOS if asked to.
     [self startFollowingAppearance];
+
+    [XRG3DWindowController sharedController].graphWindow = self;
 }
 
 void sleepNotification(void *refcon, io_service_t service, natural_t messageType, void *messageArgument) {
@@ -419,10 +434,12 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     [self.moduleManager graphUpdate];
     // The minimized window's title bar can show live CPU and memory use.
     if (self.minimized && self.appSettings.showSummary) [self.backgroundView updateSummary];
+    [[XRG3DWindowController sharedController] handleGraphUpdate];
 }
 
 - (void)fastUpdate:(NSTimer *)aTimer {
     [self.moduleManager fastUpdate];
+    [[XRG3DWindowController sharedController] handleFastUpdate];
 }
 
 ///// End of Timer Methods /////
@@ -553,8 +570,10 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
 }
 
 - (IBAction)setCheckForUpdates:(id)sender {
-    [self.appSettings setCheckForUpdates:([sender state] == NSOnState)];
-    [[NSUserDefaults standardUserDefaults] setBool:([sender state] == NSOnState) forKey:XRG_checkForUpdates];
+    BOOL enabled = ([sender state] == NSOnState);
+    [self.appSettings setCheckForUpdates:enabled];
+    [[NSUserDefaults standardUserDefaults] setBool:enabled forKey:XRG_checkForUpdates];
+    [[XRGUpdateChecker sharedChecker] setAutomaticChecksEnabled:enabled];
 }
 
 - (IBAction)setDropShadow:(id)sender {
@@ -644,6 +663,7 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
         [subview setNeedsDisplay:YES];
     }
     [self.statusItemController refresh];
+    [[XRG3DWindowController sharedController] handleThemeDidChange];
 }
 
 #pragma mark - Light and dark appearance
@@ -1066,6 +1086,7 @@ static NSString *XRGSensorKeyFromSender(id sender) {
 }
 
 - (void)cleanupBeforeExiting {
+	[[XRG3DWindowController sharedController] cleanupBeforeExiting];
 	NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
 	BOOL wasMinimized = [defs boolForKey:XRG_windowIsMinimized];
 	[self.backgroundView expandWindow];
@@ -1221,6 +1242,10 @@ static NSPoint xrgLastSeparatorPoint;
 }
 
 - (void)sendEvent:(NSEvent *)theEvent {
+    if ([XRG3DWindowController sharedController].isReplacingInPlace) {
+        [super sendEvent:theEvent];
+        return;
+    }
     NSEventType type = [theEvent type];
     NSPoint locationInWindow = [theEvent locationInWindow];
     NSPoint mouseOnScreen = [self convertPointToScreen:locationInWindow];

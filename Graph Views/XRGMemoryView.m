@@ -59,6 +59,10 @@
     [self setGraphSize:[m currentSize]];
 }
 
+- (XRGMemoryMiner *)memoryMiner {
+    return memoryMiner;
+}
+
 - (void)setGraphSize:(NSSize)newSize {
     NSSize tmpSize;
     tmpSize.width = newSize.width;

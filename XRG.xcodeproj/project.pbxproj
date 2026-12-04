@@ -72,6 +72,20 @@
 		A1B2C3D4E5F60718293A4B03 /* XRGLoginItem.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B02 /* XRGLoginItem.m */; };
 		A1B2C3D4E5F60718293A4B05 /* ServiceManagement.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B04 /* ServiceManagement.framework */; };
 		A1B2C3D4E5F60718293A4B08 /* XRGWindowFrame.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B07 /* XRGWindowFrame.m */; };
+		B10000010000000000000002 /* XRGAudioSpectrumMiner.m in Sources */ = {isa = PBXBuildFile; fileRef = B10000010000000000000001 /* XRGAudioSpectrumMiner.m */; };
+		B10000010000000000000004 /* XRGTelemetrySnapshot.m in Sources */ = {isa = PBXBuildFile; fileRef = B10000010000000000000003 /* XRGTelemetrySnapshot.m */; };
+		B10000010000000000000006 /* XRGTelemetryHub.m in Sources */ = {isa = PBXBuildFile; fileRef = B10000010000000000000005 /* XRGTelemetryHub.m */; };
+		B10000010000000000000008 /* XRG3DWindowController.m in Sources */ = {isa = PBXBuildFile; fileRef = B10000010000000000000007 /* XRG3DWindowController.m */; };
+		B1000001000000000000000A /* XRG3DWebView.m in Sources */ = {isa = PBXBuildFile; fileRef = B10000010000000000000009 /* XRG3DWebView.m */; };
+		B1000001000000000000000C /* XRG3DMetalView.m in Sources */ = {isa = PBXBuildFile; fileRef = B1000001000000000000000B /* XRG3DMetalView.m */; };
+		B1000001000000000000000E /* XRG3DShaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = B1000001000000000000000D /* XRG3DShaders.metal */; };
+		B10000010000000000000010 /* 3D in Resources */ = {isa = PBXBuildFile; fileRef = B1000001000000000000000F /* 3D */; };
+		B10000010000000000000012 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B10000010000000000000011 /* WebKit.framework */; };
+		B10000010000000000000014 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B10000010000000000000013 /* Metal.framework */; };
+		B10000010000000000000016 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B10000010000000000000015 /* MetalKit.framework */; };
+		B10000010000000000000018 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B10000010000000000000017 /* AVFoundation.framework */; };
+		B1000001000000000000001A /* CoreAudio.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B10000010000000000000019 /* CoreAudio.framework */; };
+		B1000001000000000000001C /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = B1000001000000000000001B /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -198,6 +212,26 @@
 		A1B2C3D4E5F60718293A4B04 /* ServiceManagement.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ServiceManagement.framework; path = System/Library/Frameworks/ServiceManagement.framework; sourceTree = SDKROOT; };
 		A1B2C3D4E5F60718293A4B06 /* XRGWindowFrame.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGWindowFrame.h; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B07 /* XRGWindowFrame.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGWindowFrame.m; sourceTree = "<group>"; };
+		B10000010000000000000020 /* XRGAudioSpectrumMiner.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGAudioSpectrumMiner.h; sourceTree = "<group>"; };
+		B10000010000000000000001 /* XRGAudioSpectrumMiner.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGAudioSpectrumMiner.m; sourceTree = "<group>"; };
+		B10000010000000000000021 /* XRGTelemetrySnapshot.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGTelemetrySnapshot.h; sourceTree = "<group>"; };
+		B10000010000000000000003 /* XRGTelemetrySnapshot.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGTelemetrySnapshot.m; sourceTree = "<group>"; };
+		B10000010000000000000022 /* XRGTelemetryHub.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRGTelemetryHub.h; sourceTree = "<group>"; };
+		B10000010000000000000005 /* XRGTelemetryHub.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRGTelemetryHub.m; sourceTree = "<group>"; };
+		B10000010000000000000023 /* XRG3DWindowController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRG3DWindowController.h; sourceTree = "<group>"; };
+		B10000010000000000000007 /* XRG3DWindowController.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRG3DWindowController.m; sourceTree = "<group>"; };
+		B10000010000000000000024 /* XRG3DWebView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRG3DWebView.h; sourceTree = "<group>"; };
+		B10000010000000000000009 /* XRG3DWebView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRG3DWebView.m; sourceTree = "<group>"; };
+		B10000010000000000000025 /* XRG3DMetalView.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRG3DMetalView.h; sourceTree = "<group>"; };
+		B1000001000000000000000B /* XRG3DMetalView.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = XRG3DMetalView.m; sourceTree = "<group>"; };
+		B10000010000000000000026 /* XRG3DRendererProtocol.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = XRG3DRendererProtocol.h; sourceTree = "<group>"; };
+		B1000001000000000000000D /* XRG3DShaders.metal */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.metal; path = "metal/XRG3DShaders.metal"; sourceTree = "<group>"; };
+		B1000001000000000000000F /* 3D */ = {isa = PBXFileReference; lastKnownFileType = folder; path = 3D; sourceTree = "<group>"; };
+		B10000010000000000000011 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		B10000010000000000000013 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		B10000010000000000000015 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+		B10000010000000000000017 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
+		B10000010000000000000019 /* CoreAudio.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreAudio.framework; path = System/Library/Frameworks/CoreAudio.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -209,6 +243,12 @@
 				273ECF661574145100E65D82 /* IOKit.framework in Frameworks */,
 				A1B2C3D4E5F60718293A4B05 /* ServiceManagement.framework in Frameworks */,
 				273ECE6A15740DE700E65D82 /* Cocoa.framework in Frameworks */,
+				B10000010000000000000012 /* WebKit.framework in Frameworks */,
+				B10000010000000000000014 /* Metal.framework in Frameworks */,
+				B10000010000000000000016 /* MetalKit.framework in Frameworks */,
+				B10000010000000000000018 /* AVFoundation.framework in Frameworks */,
+				B1000001000000000000001A /* CoreAudio.framework in Frameworks */,
+				B1000001000000000000001C /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -242,6 +282,11 @@
 				273ECE6915740DE700E65D82 /* Cocoa.framework */,
 				273ECF651574145100E65D82 /* IOKit.framework */,
 				A1B2C3D4E5F60718293A4B04 /* ServiceManagement.framework */,
+				B10000010000000000000011 /* WebKit.framework */,
+				B10000010000000000000013 /* Metal.framework */,
+				B10000010000000000000015 /* MetalKit.framework */,
+				B10000010000000000000017 /* AVFoundation.framework */,
+				B10000010000000000000019 /* CoreAudio.framework */,
 				273ECE6B15740DE700E65D82 /* Other Frameworks */,
 			);
 			name = Frameworks;
@@ -268,6 +313,7 @@
 				273ECEB415740EAF00E65D82 /* Other Sources */,
 				273ECEBA15740EAF00E65D82 /* Resources */,
 				273ECEE515740EAF00E65D82 /* Utility */,
+				B10000010000000000000027 /* 3D */,
 			);
 			name = XRG;
 			sourceTree = "<group>";
@@ -287,6 +333,12 @@
 				273ECE9315740EAF00E65D82 /* XRGGraphWindow.m */,
 				27AB7CFC2558F031002F6773 /* XRGSensorViewController.h */,
 				27AB7CFD2558F031002F6773 /* XRGSensorViewController.m */,
+				B10000010000000000000023 /* XRG3DWindowController.h */,
+				B10000010000000000000007 /* XRG3DWindowController.m */,
+				B10000010000000000000024 /* XRG3DWebView.h */,
+				B10000010000000000000009 /* XRG3DWebView.m */,
+				B10000010000000000000025 /* XRG3DMetalView.h */,
+				B1000001000000000000000B /* XRG3DMetalView.m */,
 			);
 			path = Controllers;
 			sourceTree = SOURCE_ROOT;
@@ -309,6 +361,8 @@
 				275842171D8E3F4800D0281F /* XRGNetMiner.m */,
 				2790FF7F2732BC6200B0A269 /* XRGBatteryMiner.h */,
 				2790FF802732BC6200B0A269 /* XRGBatteryMiner.m */,
+				B10000010000000000000020 /* XRGAudioSpectrumMiner.h */,
+				B10000010000000000000001 /* XRGAudioSpectrumMiner.m */,
 			);
 			path = "Data Miners";
 			sourceTree = SOURCE_ROOT;
@@ -374,6 +428,7 @@
 				273ECEE015740EAF00E65D82 /* Preferences-Temperature.tiff */,
 				273ECEE115740EAF00E65D82 /* Preferences-Weather.tiff */,
 				273ECEE415740EAF00E65D82 /* xtf.icns */,
+				B1000001000000000000000F /* 3D */,
 			);
 			path = Resources;
 			sourceTree = SOURCE_ROOT;
@@ -411,8 +466,21 @@
 				27DA9FA12566232500DACB07 /* XRGFlippedView.m */,
 				274AEDE32784BA5F008445AC /* XRGNonInteractableTextField.h */,
 				274AEDE42784BA5F008445AC /* XRGNonInteractableTextField.m */,
+				B10000010000000000000021 /* XRGTelemetrySnapshot.h */,
+				B10000010000000000000003 /* XRGTelemetrySnapshot.m */,
+				B10000010000000000000022 /* XRGTelemetryHub.h */,
+				B10000010000000000000005 /* XRGTelemetryHub.m */,
 			);
 			path = Utility;
+			sourceTree = SOURCE_ROOT;
+		};
+		B10000010000000000000027 /* 3D */ = {
+			isa = PBXGroup;
+			children = (
+				B10000010000000000000026 /* XRG3DRendererProtocol.h */,
+				B1000001000000000000000D /* XRG3DShaders.metal */,
+			);
+			path = 3D;
 			sourceTree = SOURCE_ROOT;
 		};
 		937851A5157CA243001D2A15 /* APSL */ = {
@@ -448,6 +516,9 @@
 			dependencies = (
 			);
 			name = XRG;
+			packageProductDependencies = (
+				B1000001000000000000001B /* Sparkle */,
+			);
 			productName = XRG;
 			productReference = 273ECE6515740DE700E65D82 /* XRG.app */;
 			productType = "com.apple.product-type.application";
@@ -482,6 +553,9 @@
 				Base,
 			);
 			mainGroup = 273ECE5A15740DE700E65D82;
+			packageReferences = (
+				B10000010000000000000028 /* XCRemoteSwiftPackageReference "Sparkle" */,
+			);
 			productRefGroup = 273ECE6615740DE700E65D82 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -513,6 +587,7 @@
 				273ECF64157413D200E65D82 /* icon.icns in Resources */,
 				271FA60F15AC79A100E16233 /* Online Help in Resources */,
 				93151A0D254094EF0095E424 /* SMCSensorNames.plist in Resources */,
+				B10000010000000000000010 /* 3D in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -567,6 +642,13 @@
 				273ECF3F15740EAF00E65D82 /* XRGURL.m in Sources */,
 				937851AA157CA243001D2A15 /* SMCInterface.m in Sources */,
 				937851AD157CA5D0001D2A15 /* SMCSensors.m in Sources */,
+				B10000010000000000000002 /* XRGAudioSpectrumMiner.m in Sources */,
+				B10000010000000000000004 /* XRGTelemetrySnapshot.m in Sources */,
+				B10000010000000000000006 /* XRGTelemetryHub.m in Sources */,
+				B10000010000000000000008 /* XRG3DWindowController.m in Sources */,
+				B1000001000000000000000A /* XRG3DWebView.m in Sources */,
+				B1000001000000000000000C /* XRG3DMetalView.m in Sources */,
+				B1000001000000000000000E /* XRG3DShaders.metal in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -648,7 +730,7 @@
 				CLANG_WARN_SUSPICIOUS_MOVE = YES;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
-				COPY_PHASE_STRIP = YES;
+				COPY_PHASE_STRIP = NO;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -675,16 +757,24 @@
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_IDENTITY = "Mac Developer";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3.3.3;
+				CURRENT_PROJECT_VERSION = 3.4.0;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 28EXY66HMA;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "Other Sources/XRG-Prefix.pch";
 				GCC_VERSION = "";
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/3D",
+				);
 				INFOPLIST_FILE = "XRG-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
 				MACOSX_DEPLOYMENT_TARGET = 10.13;
-				MARKETING_VERSION = 3.3.3;
+				MARKETING_VERSION = 3.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.piatekjimenez.${PRODUCT_NAME:rfc1034identifier}";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				WRAPPER_EXTENSION = app;
@@ -697,16 +787,24 @@
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CODE_SIGN_IDENTITY = "Mac Developer";
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 3.3.3;
+				CURRENT_PROJECT_VERSION = 3.4.0;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 28EXY66HMA;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GCC_PRECOMPILE_PREFIX_HEADER = YES;
 				GCC_PREFIX_HEADER = "Other Sources/XRG-Prefix.pch";
 				GCC_VERSION = "";
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/3D",
+				);
 				INFOPLIST_FILE = "XRG-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
 				MACOSX_DEPLOYMENT_TARGET = 10.13;
-				MARKETING_VERSION = 3.3.3;
+				MARKETING_VERSION = 3.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = "com.piatekjimenez.${PRODUCT_NAME:rfc1034identifier}";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				WRAPPER_EXTENSION = app;
@@ -735,6 +833,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		B10000010000000000000028 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = exactVersion;
+				version = 2.9.6;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		B1000001000000000000001B /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = B10000010000000000000028 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 273ECE5C15740DE700E65D82 /* Project object */;
 }

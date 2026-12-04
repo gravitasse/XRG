@@ -36,6 +36,7 @@
 #import "XRGModuleManager.h"
 #import "XRGAppDelegate.h"
 #import "XRGPrefController.h"
+#import "XRG3DWindowController.h"
 #import <sys/sysctl.h>
 #import <mach/mach.h>
 
@@ -452,6 +453,17 @@ static double XRGSummaryMemoryFraction(void) {
 }
 
 - (void)addCommonItemsToMenu:(NSMenu *)menu {
+    BOOL is3DOpen = [XRG3DWindowController sharedController].is3DOpen;
+    NSMenuItem *item3D = [[NSMenuItem alloc] initWithTitle:(is3DOpen ? @"Close 3D Mode" : @"Open 3D Mode") action:@selector(toggle3DModeFromMenu:) keyEquivalent:@"3"];
+    item3D.target = self;
+    [menu addItem:item3D];
+
+    NSMenuItem *prefs3D = [[NSMenuItem alloc] initWithTitle:@"3D Mode Preferences…" action:@selector(open3DModePreferences:) keyEquivalent:@""];
+    prefs3D.target = self;
+    [menu addItem:prefs3D];
+
+    [menu addItem:[NSMenuItem separatorItem]];
+
     [self addAppearanceItemsToMenu:menu];
     [self addLayoutItemsToMenu:menu];
 
@@ -590,6 +602,14 @@ static double XRGSummaryMemoryFraction(void) {
 
 - (void)openAppearancePreferences:(id)sender {
     [[parentWindow controller] showPrefsWithPanel:@"Appearance"];
+}
+
+- (void)toggle3DModeFromMenu:(id)sender {
+    [[XRG3DWindowController sharedController] toggle3DMode];
+}
+
+- (void)open3DModePreferences:(id)sender {
+    [[parentWindow controller] showPrefsWithPanel:@"3DMode"];
 }
 
 - (void)openAboutBox:(NSEvent *)theEvent {

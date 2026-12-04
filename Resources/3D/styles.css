@@ -1,0 +1,242 @@
+:root {
+  --xrg-bg: #0b0f1a;
+  --xrg-graph-bg: #0e1524;
+  --xrg-fg1: #00e5ff;
+  --xrg-fg2: #ff2bd6;
+  --xrg-fg3: #ffe66d;
+  --xrg-border: rgba(0, 229, 255, 0.30);
+  --xrg-text: #e6f1ff;
+  --xrg-muted: rgba(230, 241, 255, 0.68);
+  --xrg-glass: rgba(14, 21, 36, 0.72);
+  --xrg-glass-hover: rgba(25, 38, 62, 0.85);
+}
+
+* {
+  box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--xrg-bg);
+  color: var(--xrg-text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  font-size: 12px;
+}
+
+#canvas-root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#canvas-root canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  outline: none;
+}
+
+#hud-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  transition: opacity 0.2s ease;
+}
+
+#hud-root.hud-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hud-top {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.hud-bottom {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.glass-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--xrg-glass);
+  border: 1px solid var(--xrg-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.pill-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--xrg-muted);
+  font: inherit;
+  font-weight: 500;
+  padding: 4px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+  white-space: nowrap;
+}
+
+.pill-btn:hover {
+  background: var(--xrg-glass-hover);
+  color: var(--xrg-text);
+}
+
+.pill-btn.active {
+  background: color-mix(in srgb, var(--xrg-fg1) 18%, transparent);
+  border-color: var(--xrg-fg1);
+  color: var(--xrg-text);
+}
+
+.pill-select {
+  appearance: none;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--xrg-text);
+  border: 1px solid var(--xrg-border);
+  border-radius: 7px;
+  padding: 4px 8px;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+}
+
+.backend-badge {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--xrg-fg1) 16%, transparent);
+  border: 1px solid var(--xrg-border);
+  color: var(--xrg-fg1);
+}
+
+.telemetry-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-chip {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.metric-chip .label {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--xrg-muted);
+}
+
+.metric-chip .val {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--xrg-text);
+}
+
+.inspector-card {
+  pointer-events: auto;
+  position: absolute;
+  top: 64px;
+  right: 14px;
+  width: 265px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--xrg-glass);
+  border: 1px solid var(--xrg-border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.inspector-card.hidden {
+  display: none;
+}
+
+.inspector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.inspector-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--xrg-fg1);
+}
+
+.inspector-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.inspector-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+}
+
+.inspector-row .k {
+  color: var(--xrg-muted);
+}
+
+.inspector-row .v {
+  font-weight: 600;
+  color: var(--xrg-text);
+  text-align: right;
+}
+
+.audio-status-banner {
+  font-size: 11px;
+  color: var(--xrg-fg3);
+  padding: 0 4px;
+}
+
+.cinema-hint {
+  position: fixed;
+  bottom: 10px;
+  right: 14px;
+  font-size: 10.5px;
+  color: var(--xrg-muted);
+  opacity: 0.65;
+  pointer-events: none;
+}

@@ -30,6 +30,8 @@
 #import "XRGGraphWindow.h"
 #import "definitions.h"
 #import "XRGLoginItem.h"
+#import "XRG3DWindowController.h"
+#import "XRG3DRendererProtocol.h"
 
 static NSString * const XRGWeatherStationListURL = @"https://download.gauchosoft.com/xrg/stations.txt";
 
@@ -130,6 +132,17 @@ static NSString * const XRGWeatherStationListURL = @"https://download.gauchosoft
     [item setTarget:self];
     [item setAction:@selector(Stocks:)];
     toolbarItems[@"Stocks"] = item;
+
+    // add the 3D Mode toolbar item
+    item = [[NSToolbarItem alloc] initWithItemIdentifier:@"3DMode"];
+    [item setLabel:@"3D Mode"];
+    [item setPaletteLabel:@"3D Mode"];
+    [item setToolTip:@"3D Visualization, Waterfall Spectrogram & Engine Options"];
+    [item setImage:[self threeDToolbarIcon]];
+    [item setTarget:self];
+    [item setAction:@selector(ThreeDMode:)];
+    toolbarItems[@"3DMode"] = item;
+
     // we want to handle the actions for the toolbar
     [toolbar setDelegate:self];
 	[toolbar setSelectedItemIdentifier:@"General"];
@@ -164,6 +177,7 @@ static NSString * const XRGWeatherStationListURL = @"https://download.gauchosoft
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshOpenAtLogin) name:XRGLoginItemDidChangeNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshOpenAtLogin) name:NSApplicationDidBecomeActiveNotification object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refreshOpenAtLogin) name:NSWindowDidBecomeKeyNotification object:window];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(refresh3DStatus) name:XRG3DStateDidChangeNotification object:nil];
 }
 
 - (void)refreshOpenAtLogin {
@@ -198,6 +212,7 @@ static NSString * const XRGWeatherStationListURL = @"https://download.gauchosoft
     [self setUpDiskPanel];
     [self setUpWeatherPanel];
     [self setUpStockPanel];
+    [self setUp3DPanel];
 }
 
 // Finds a control the nib has no outlet for.
@@ -1126,7 +1141,7 @@ static id XRGFindSubview(NSView *root, BOOL (^match)(NSView *view)) {
 
 // Every pane is shown centered in a content view at least this wide, so the toolbar never has to
 // hide items behind its overflow chevron.
-static const CGFloat XRGPrefsMinimumWidth = 780;
+static const CGFloat XRGPrefsMinimumWidth = 840;
 
 // Shows newView, resizing the window around it and keeping its top edge where it is.
 - (void)showPane:(NSView *)newView animate:(BOOL)animate {
@@ -1234,6 +1249,296 @@ static const CGFloat XRGPrefsMinimumWidth = 780;
 	}
 }
 
+-(IBAction) ThreeDMode:(id)sender {
+    [self ensureThreeDPrefView];
+    [self setUp3DPanel];
+    if (currentView != ThreeDPrefView) {
+        [self switchWindowFromView:currentView toView:ThreeDPrefView];
+        currentView = ThreeDPrefView;
+        [window setTitle:@"3D Mode Preferences"];
+        [toolbar setSelectedItemIdentifier:@"3DMode"];
+    }
+}
+
+#pragma mark - 3D Mode Preferences Pane
+
+- (NSImage *)threeDToolbarIcon {
+    if (@available(macOS 11.0, *)) {
+        NSImage *sym = [NSImage imageWithSystemSymbolName:@"cube.transparent" accessibilityDescription:@"3D Mode"];
+        if (sym) return sym;
+    }
+    NSImage *img = [[NSImage alloc] initWithSize:NSMakeSize(32, 32)];
+    [img lockFocus];
+    [[NSColor labelColor] setStroke];
+    NSBezierPath *hex = [NSBezierPath bezierPath];
+    [hex moveToPoint:NSMakePoint(16, 28)];
+    [hex lineToPoint:NSMakePoint(27, 22)];
+    [hex lineToPoint:NSMakePoint(27, 10)];
+    [hex lineToPoint:NSMakePoint(16, 4)];
+    [hex lineToPoint:NSMakePoint(5, 10)];
+    [hex lineToPoint:NSMakePoint(5, 22)];
+    [hex closePath];
+    [hex moveToPoint:NSMakePoint(16, 16)];
+    [hex lineToPoint:NSMakePoint(16, 4)];
+    [hex moveToPoint:NSMakePoint(16, 16)];
+    [hex lineToPoint:NSMakePoint(27, 22)];
+    [hex moveToPoint:NSMakePoint(16, 16)];
+    [hex lineToPoint:NSMakePoint(5, 22)];
+    hex.lineWidth = 1.8;
+    [hex stroke];
+    [img unlockFocus];
+    img.template = YES;
+    return img;
+}
+
+static const NSInteger XRG3DTagEngine          = 9101;
+static const NSInteger XRG3DTagWindowBehavior  = 9102;
+static const NSInteger XRG3DTagSceneMode       = 9103;
+static const NSInteger XRG3DTagVisualStyle     = 9104;
+static const NSInteger XRG3DTagWaterfallSource = 9105;
+static const NSInteger XRG3DTagWaterfallStyle  = 9106;
+static const NSInteger XRG3DTagColormap        = 9107;
+static const NSInteger XRG3DTagTargetFPS       = 9108;
+static const NSInteger XRG3DTagBloom           = 9109;
+static const NSInteger XRG3DTagAutoPause       = 9110;
+static const NSInteger XRG3DTagReopenAtLaunch  = 9111;
+static const NSInteger XRG3DTagStatusLabel     = 9112;
+static const NSInteger XRG3DTagToggleButton    = 9113;
+
+- (NSPopUpButton *)xrg3DPopUpWithTitles:(NSArray<NSString *> *)titles tag:(NSInteger)tag {
+    NSPopUpButton *pop = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 290, 26) pullsDown:NO];
+    pop.tag = tag;
+    pop.target = self;
+    pop.action = @selector(threeDPrefChanged:);
+    [pop addItemsWithTitles:titles];
+    return pop;
+}
+
+- (NSButton *)xrg3DCheckboxWithTitle:(NSString *)title tag:(NSInteger)tag {
+    NSButton *btn = [NSButton checkboxWithTitle:title target:self action:@selector(threeDPrefChanged:)];
+    btn.tag = tag;
+    return btn;
+}
+
+- (NSTextField *)xrg3DLabel:(NSString *)text alignRight:(BOOL)right {
+    NSTextField *tf = [NSTextField labelWithString:text];
+    tf.alignment = right ? NSTextAlignmentRight : NSTextAlignmentLeft;
+    return tf;
+}
+
+- (void)ensureThreeDPrefView {
+    if (ThreeDPrefView) return;
+
+    NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 620, 410)];
+
+    NSPopUpButton *enginePop = [self xrg3DPopUpWithTitles:@[
+        @"Three.js (WebGPU / WebGL2 — Full Effects)",
+        @"Native Metal (Lightweight, Lowest Memory)"
+    ] tag:XRG3DTagEngine];
+
+    NSPopUpButton *behaviorPop = [self xrg3DPopUpWithTitles:@[
+        @"Separate 3D Stage Window",
+        @"Hide 2D Strip While 3D Mode is Open",
+        @"Replace Main Window In-Place"
+    ] tag:XRG3DTagWindowBehavior];
+
+    NSPopUpButton *scenePop = [self xrg3DPopUpWithTitles:@[
+        @"Archorus System Topology",
+        @"Real-Time Waterfall Spectrogram",
+        @"3D Time-Ribbons"
+    ] tag:XRG3DTagSceneMode];
+
+    NSPopUpButton *stylePop = [self xrg3DPopUpWithTitles:@[
+        @"Tactical Neon",
+        @"Polyhedra (Faceted + Glowing Edges)",
+        @"Hollow Wireframe",
+        @"Thermal Heat"
+    ] tag:XRG3DTagVisualStyle];
+
+    NSPopUpButton *wfSourcePop = [self xrg3DPopUpWithTitles:@[
+        @"System Spectrum (CPU / GPU / RAM / Disk / Net / Temp)",
+        @"CPU Core Cascade (8 Hz Per-Core)",
+        @"Thermal Topography (Sensors)",
+        @"Audio STFT — Microphone / Line-In",
+        @"Audio STFT — System Audio (macOS 14.2+)"
+    ] tag:XRG3DTagWaterfallSource];
+
+    NSPopUpButton *wfStylePop = [self xrg3DPopUpWithTitles:@[
+        @"3D Spectrogram Mesh",
+        @"Neon Ridges",
+        @"Top-Down 2D Spectrogram"
+    ] tag:XRG3DTagWaterfallStyle];
+
+    NSPopUpButton *cmapPop = [self xrg3DPopUpWithTitles:@[
+        @"XRG Active Theme",
+        @"Inferno",
+        @"Magma",
+        @"Plasma",
+        @"Viridis"
+    ] tag:XRG3DTagColormap];
+
+    NSPopUpButton *fpsPop = [self xrg3DPopUpWithTitles:@[
+        @"60 fps (Smooth)",
+        @"30 fps (Eco)"
+    ] tag:XRG3DTagTargetFPS];
+
+    NSButton *bloomBtn = [self xrg3DCheckboxWithTitle:@"HDR Bloom & Emissive Glow" tag:XRG3DTagBloom];
+    NSButton *pauseBtn = [self xrg3DCheckboxWithTitle:@"Auto-pause 3D rendering when hidden or minimized" tag:XRG3DTagAutoPause];
+    NSButton *launchBtn = [self xrg3DCheckboxWithTitle:@"Reopen 3D Mode automatically at launch" tag:XRG3DTagReopenAtLaunch];
+
+    NSTextField *statusLabel = [NSTextField wrappingLabelWithString:@"Backend: Inactive"];
+    statusLabel.tag = XRG3DTagStatusLabel;
+    statusLabel.font = [NSFont systemFontOfSize:[NSFont smallSystemFontSize]];
+    statusLabel.textColor = [NSColor secondaryLabelColor];
+
+    NSButton *toggleBtn = [NSButton buttonWithTitle:@"Open 3D Mode" target:self action:@selector(toggle3DFromPrefs:)];
+    toggleBtn.tag = XRG3DTagToggleButton;
+    toggleBtn.bezelStyle = NSBezelStyleRounded;
+    toggleBtn.keyEquivalent = @"\r";
+
+    NSButton *resetCamBtn = [NSButton buttonWithTitle:@"Reset Camera" target:self action:@selector(reset3DCameraFromPrefs:)];
+    resetCamBtn.bezelStyle = NSBezelStyleRounded;
+
+    NSStackView *btnRow = [NSStackView stackViewWithViews:@[toggleBtn, resetCamBtn]];
+    btnRow.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    btnRow.spacing = 10.0;
+
+    NSGridView *grid = [NSGridView gridViewWithViews:@[
+        @[[self xrg3DLabel:@"Render Engine:" alignRight:YES], enginePop],
+        @[[self xrg3DLabel:@"Window Behavior:" alignRight:YES], behaviorPop],
+        @[[self xrg3DLabel:@"Default 3D View:" alignRight:YES], scenePop],
+        @[[self xrg3DLabel:@"Topology Style:" alignRight:YES], stylePop],
+        @[[self xrg3DLabel:@"Waterfall Source:" alignRight:YES], wfSourcePop],
+        @[[self xrg3DLabel:@"Waterfall Style:" alignRight:YES], wfStylePop],
+        @[[self xrg3DLabel:@"Colormap:" alignRight:YES], cmapPop],
+        @[[self xrg3DLabel:@"Frame Rate:" alignRight:YES], fpsPop],
+        @[[NSGridCell emptyContentView], bloomBtn],
+        @[[NSGridCell emptyContentView], pauseBtn],
+        @[[NSGridCell emptyContentView], launchBtn],
+        @[[self xrg3DLabel:@"Status:" alignRight:YES], statusLabel],
+        @[[NSGridCell emptyContentView], btnRow],
+    ]];
+    grid.rowSpacing = 8.0;
+    grid.columnSpacing = 12.0;
+    [grid columnAtIndex:0].xPlacement = NSGridCellPlacementTrailing;
+    [grid columnAtIndex:1].xPlacement = NSGridCellPlacementLeading;
+    grid.translatesAutoresizingMaskIntoConstraints = NO;
+
+    [container addSubview:grid];
+    [NSLayoutConstraint activateConstraints:@[
+        [grid.topAnchor constraintEqualToAnchor:container.topAnchor constant:20.0],
+        [grid.centerXAnchor constraintEqualToAnchor:container.centerXAnchor],
+        [grid.leadingAnchor constraintGreaterThanOrEqualToAnchor:container.leadingAnchor constant:24.0],
+        [grid.trailingAnchor constraintLessThanOrEqualToAnchor:container.trailingAnchor constant:-24.0],
+        [statusLabel.widthAnchor constraintLessThanOrEqualToConstant:340.0],
+    ]];
+
+    ThreeDPrefView = container;
+}
+
+- (void)setUp3DPanel {
+    if (!ThreeDPrefView) return;
+    NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
+
+    NSPopUpButton *enginePop = [ThreeDPrefView viewWithTag:XRG3DTagEngine];
+    [enginePop selectItemAtIndex:([defs integerForKey:XRG_3DEngine] == XRG3DEngineMetal ? 1 : 0)];
+
+    NSPopUpButton *behaviorPop = [ThreeDPrefView viewWithTag:XRG3DTagWindowBehavior];
+    NSInteger beh = [defs integerForKey:XRG_3DWindowBehavior];
+    if (beh >= 0 && beh < behaviorPop.numberOfItems) [behaviorPop selectItemAtIndex:beh];
+
+    NSPopUpButton *scenePop = [ThreeDPrefView viewWithTag:XRG3DTagSceneMode];
+    NSInteger scene = [defs integerForKey:XRG_3DSceneMode];
+    if (scene >= 0 && scene < scenePop.numberOfItems) [scenePop selectItemAtIndex:scene];
+
+    NSPopUpButton *stylePop = [ThreeDPrefView viewWithTag:XRG3DTagVisualStyle];
+    NSInteger style = [defs integerForKey:XRG_3DVisualStyle];
+    if (style >= 0 && style < stylePop.numberOfItems) [stylePop selectItemAtIndex:style];
+
+    NSPopUpButton *wfSourcePop = [ThreeDPrefView viewWithTag:XRG3DTagWaterfallSource];
+    NSInteger wfSrc = [defs integerForKey:XRG_3DWaterfallSource];
+    if (wfSrc >= 0 && wfSrc < wfSourcePop.numberOfItems) [wfSourcePop selectItemAtIndex:wfSrc];
+
+    NSPopUpButton *wfStylePop = [ThreeDPrefView viewWithTag:XRG3DTagWaterfallStyle];
+    NSInteger wfStyle = [defs integerForKey:XRG_3DWaterfallStyle];
+    if (wfStyle >= 0 && wfStyle < wfStylePop.numberOfItems) [wfStylePop selectItemAtIndex:wfStyle];
+
+    NSPopUpButton *cmapPop = [ThreeDPrefView viewWithTag:XRG3DTagColormap];
+    NSInteger cmap = [defs integerForKey:XRG_3DColormap];
+    if (cmap >= 0 && cmap < cmapPop.numberOfItems) [cmapPop selectItemAtIndex:cmap];
+
+    NSPopUpButton *fpsPop = [ThreeDPrefView viewWithTag:XRG3DTagTargetFPS];
+    NSInteger fps = [defs integerForKey:XRG_3DTargetFPS];
+    [fpsPop selectItemAtIndex:(fps == 30 ? 1 : 0)];
+
+    NSButton *bloomBtn = [ThreeDPrefView viewWithTag:XRG3DTagBloom];
+    bloomBtn.state = [defs boolForKey:XRG_3DBloomEnabled] ? NSControlStateValueOn : NSControlStateValueOff;
+
+    NSButton *pauseBtn = [ThreeDPrefView viewWithTag:XRG3DTagAutoPause];
+    pauseBtn.state = [defs boolForKey:XRG_3DAutoPauseHidden] ? NSControlStateValueOn : NSControlStateValueOff;
+
+    NSButton *launchBtn = [ThreeDPrefView viewWithTag:XRG3DTagReopenAtLaunch];
+    launchBtn.state = [defs boolForKey:XRG_3DEnabled] ? NSControlStateValueOn : NSControlStateValueOff;
+
+    [self refresh3DStatus];
+}
+
+- (void)refresh3DStatus {
+    if (!ThreeDPrefView) return;
+    XRG3DWindowController *ctrl = [XRG3DWindowController sharedController];
+    NSTextField *statusLabel = [ThreeDPrefView viewWithTag:XRG3DTagStatusLabel];
+    NSButton *toggleBtn = [ThreeDPrefView viewWithTag:XRG3DTagToggleButton];
+    if (ctrl.is3DOpen) {
+        statusLabel.stringValue = [NSString stringWithFormat:@"Active backend: %@ (⌘3 to toggle, H hides HUD)", ctrl.activeBackendName];
+        toggleBtn.title = @"Close 3D Mode";
+    } else {
+        NSInteger eng = [[NSUserDefaults standardUserDefaults] integerForKey:XRG_3DEngine];
+        statusLabel.stringValue = (eng == XRG3DEngineMetal)
+            ? @"Closed — Native Metal selected (lightweight, ~20-30 MB RAM when open)"
+            : @"Closed — Three.js selected (uses WebGPU when available, WebGL2 fallback)";
+        toggleBtn.title = @"Open 3D Mode";
+    }
+}
+
+- (IBAction)threeDPrefChanged:(id)sender {
+    NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
+    NSInteger tag = [sender tag];
+    if (tag == XRG3DTagEngine) {
+        [defs setInteger:([sender indexOfSelectedItem] == 1 ? XRG3DEngineMetal : XRG3DEngineThreeJS) forKey:XRG_3DEngine];
+    } else if (tag == XRG3DTagWindowBehavior) {
+        [defs setInteger:[sender indexOfSelectedItem] forKey:XRG_3DWindowBehavior];
+    } else if (tag == XRG3DTagSceneMode) {
+        [defs setInteger:[sender indexOfSelectedItem] forKey:XRG_3DSceneMode];
+    } else if (tag == XRG3DTagVisualStyle) {
+        [defs setInteger:[sender indexOfSelectedItem] forKey:XRG_3DVisualStyle];
+    } else if (tag == XRG3DTagWaterfallSource) {
+        [defs setInteger:[sender indexOfSelectedItem] forKey:XRG_3DWaterfallSource];
+    } else if (tag == XRG3DTagWaterfallStyle) {
+        [defs setInteger:[sender indexOfSelectedItem] forKey:XRG_3DWaterfallStyle];
+    } else if (tag == XRG3DTagColormap) {
+        [defs setInteger:[sender indexOfSelectedItem] forKey:XRG_3DColormap];
+    } else if (tag == XRG3DTagTargetFPS) {
+        [defs setInteger:([sender indexOfSelectedItem] == 1 ? 30 : 60) forKey:XRG_3DTargetFPS];
+    } else if (tag == XRG3DTagBloom) {
+        [defs setBool:([sender state] == NSControlStateValueOn) forKey:XRG_3DBloomEnabled];
+    } else if (tag == XRG3DTagAutoPause) {
+        [defs setBool:([sender state] == NSControlStateValueOn) forKey:XRG_3DAutoPauseHidden];
+    } else if (tag == XRG3DTagReopenAtLaunch) {
+        [defs setBool:([sender state] == NSControlStateValueOn) forKey:XRG_3DEnabled];
+    }
+    [[XRG3DWindowController sharedController] reloadConfigurationFromDefaults];
+    [self refresh3DStatus];
+}
+
+- (IBAction)toggle3DFromPrefs:(id)sender {
+    [[XRG3DWindowController sharedController] toggle3DMode];
+    [self refresh3DStatus];
+}
+
+- (IBAction)reset3DCameraFromPrefs:(id)sender {
+    [[XRG3DWindowController sharedController] resetCamera];
+}
+
 -(IBAction) openWeatherStationList:(id)sender {
     [[NSWorkspace sharedWorkspace] openURL:[NSURL URLWithString:XRGWeatherStationListURL]];
 }
@@ -1281,17 +1586,17 @@ static const CGFloat XRGPrefsMinimumWidth = 780;
 // This method is required of NSToolbar delegates.  It returns an array holding identifiers for the default
 // set of toolbar items.  It can also be called by the customization palette to display the default toolbar.    
 - (NSArray *)toolbarDefaultItemIdentifiers:(NSToolbar*)toolbar {
-    return @[@"General", @"Appearance", @"CPU", @"RAM", @"Temperature", @"Network", @"Disk", @"Weather", @"Stocks"];
+    return @[@"General", @"Appearance", @"CPU", @"RAM", @"Temperature", @"Network", @"Disk", @"Weather", @"Stocks", @"3DMode"];
 }
 
 // This method is required of NSToolbar delegates.  It returns an array holding identifiers for all allowed
 // toolbar items in this toolbar.  Any not listed here will not be available in the customization palette.
 - (NSArray *)toolbarAllowedItemIdentifiers:(NSToolbar*)toolbar {
-    return @[@"General", @"Appearance", @"CPU", @"RAM", @"Temperature", @"Network", @"Disk", @"Weather", @"Stocks"];
+    return @[@"General", @"Appearance", @"CPU", @"RAM", @"Temperature", @"Network", @"Disk", @"Weather", @"Stocks", @"3DMode"];
 }
 
 - (NSArray *)toolbarSelectableItemIdentifiers:(NSToolbar*)toolbar {
-    return @[@"General", @"Appearance", @"CPU", @"RAM", @"Temperature", @"Network", @"Disk", @"Weather", @"Stocks"];
+    return @[@"General", @"Appearance", @"CPU", @"RAM", @"Temperature", @"Network", @"Disk", @"Weather", @"Stocks", @"3DMode"];
 }
 
 - (void) windowWillClose:(NSNotification *)aNotification {

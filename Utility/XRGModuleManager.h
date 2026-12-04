@@ -39,6 +39,7 @@
 
 @property BOOL graphOrientationVertical;
 @property CGFloat moduleSeparatorWidth;
+@property BOOL forceHardwareModulesUpdate;
 
 - (XRGModuleManager *)initWithWindow:(XRGGraphWindow *)gw;
 
