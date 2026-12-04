@@ -40,3 +40,7 @@ BOOL XRGFrameIsRestorable(NSRect frame, NSArray<NSValue *> *screenFrames);
 
 /// The frame moved (not resized, unless it is bigger than the area) so it lies inside visibleFrame.
 NSRect XRGFrameMovedInside(NSRect frame, NSRect visibleFrame);
+
+/// Where to show a window XRG brings up on request (Preferences, Sensors) so the user sees it on the
+/// screen they're working on: centered in visibleFrame if its middle isn't on it, then moved inside it.
+NSRect XRGFrameForPresenting(NSRect frame, NSRect visibleFrame);

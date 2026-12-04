@@ -61,3 +61,11 @@ NSRect XRGFrameMovedInside(NSRect frame, NSRect visibleFrame) {
     frame.origin.y = MAX(NSMinY(visibleFrame), MIN(frame.origin.y, NSMaxY(visibleFrame) - frame.size.height));
     return frame;
 }
+
+NSRect XRGFrameForPresenting(NSRect frame, NSRect visibleFrame) {
+    if (!NSPointInRect(NSMakePoint(NSMidX(frame), NSMidY(frame)), visibleFrame)) {
+        frame.origin.x = round(NSMidX(visibleFrame) - frame.size.width / 2);
+        frame.origin.y = round(NSMidY(visibleFrame) - frame.size.height / 2);
+    }
+    return XRGFrameMovedInside(frame, visibleFrame);
+}
