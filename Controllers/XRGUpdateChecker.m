@@ -43,6 +43,7 @@ static const NSUInteger XRGMaxReleaseNotesLength = 4000;
 
 @interface XRGUpdateChecker ()
 #if XRG_HAS_SPARKLE
+<SPUStandardUserDriverDelegate>
 @property (nonatomic, strong, nullable) SPUStandardUpdaterController *sparkleController;
 #endif
 @property (nonatomic) BOOL checkInProgress;
@@ -64,9 +65,12 @@ static const NSUInteger XRGMaxReleaseNotesLength = 4000;
         if ([self isSparkleConfigured]) {
             _sparkleController = [[SPUStandardUpdaterController alloc] initWithStartingUpdater:YES
                                                                                updaterDelegate:nil
-                                                                            userDriverDelegate:nil];
+                                                                            userDriverDelegate:self];
             BOOL autoChecks = [[NSUserDefaults standardUserDefaults] boolForKey:XRG_checkForUpdates];
             _sparkleController.updater.automaticallyChecksForUpdates = autoChecks;
+            if (autoChecks) {
+                [_sparkleController.updater checkForUpdatesInBackground];
+            }
         }
 #endif
     }
@@ -327,5 +331,31 @@ static const NSUInteger XRGMaxReleaseNotesLength = 4000;
     [alert addButtonWithTitle:@"OK"];
     [alert runModal];
 }
+
+#if XRG_HAS_SPARKLE
+#pragma mark - SPUStandardUserDriverDelegate
+
+- (BOOL)supportsGentleScheduledUpdateReminders {
+    return YES;
+}
+
+- (BOOL)standardUserDriverShouldHandleShowingScheduledUpdate:(SUAppcastItem *)update andInImmediateFocus:(BOOL)immediateFocus {
+    (void)update;
+    (void)immediateFocus;
+    return YES;
+}
+
+- (void)standardUserDriverWillHandleShowingUpdate:(BOOL)handleShowingUpdate
+                                        forUpdate:(SUAppcastItem *)update
+                                            state:(SPUUserUpdateState *)state {
+    (void)update;
+    (void)state;
+    if (handleShowingUpdate) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [NSApp activateIgnoringOtherApps:YES];
+        });
+    }
+}
+#endif
 
 @end
