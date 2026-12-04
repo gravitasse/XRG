@@ -237,6 +237,7 @@ void sleepNotification(void *refcon, io_service_t service, natural_t messageType
     appDefs[XRG_3DColormap] = @(XRG3DColormapXRGTheme);
     appDefs[XRG_3DTargetFPS] = @60;
     appDefs[XRG_3DBloomEnabled] = @YES;
+    appDefs[XRG_3DBloomStrength] = @0.75;
     appDefs[XRG_3DAutoPauseHidden] = @YES;
 
     return appDefs;

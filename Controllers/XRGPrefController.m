@@ -1299,11 +1299,13 @@ static const NSInteger XRG3DTagWaterfallSource = 9105;
 static const NSInteger XRG3DTagWaterfallStyle  = 9106;
 static const NSInteger XRG3DTagColormap        = 9107;
 static const NSInteger XRG3DTagTargetFPS       = 9108;
-static const NSInteger XRG3DTagBloom           = 9109;
-static const NSInteger XRG3DTagAutoPause       = 9110;
-static const NSInteger XRG3DTagReopenAtLaunch  = 9111;
-static const NSInteger XRG3DTagStatusLabel     = 9112;
-static const NSInteger XRG3DTagToggleButton    = 9113;
+static const NSInteger XRG3DTagBloom              = 9109;
+static const NSInteger XRG3DTagAutoPause          = 9110;
+static const NSInteger XRG3DTagReopenAtLaunch     = 9111;
+static const NSInteger XRG3DTagStatusLabel        = 9112;
+static const NSInteger XRG3DTagToggleButton       = 9113;
+static const NSInteger XRG3DTagBloomStrength      = 9114;
+static const NSInteger XRG3DTagBloomStrengthLabel = 9115;
 
 - (NSPopUpButton *)xrg3DPopUpWithTitles:(NSArray<NSString *> *)titles tag:(NSInteger)tag {
     NSPopUpButton *pop = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 0, 290, 26) pullsDown:NO];
@@ -1329,7 +1331,7 @@ static const NSInteger XRG3DTagToggleButton    = 9113;
 - (void)ensureThreeDPrefView {
     if (ThreeDPrefView) return;
 
-    NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 620, 410)];
+    NSView *container = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 620, 445)];
 
     NSPopUpButton *enginePop = [self xrg3DPopUpWithTitles:@[
         @"Three.js (WebGPU / WebGL2 — Full Effects)",
@@ -1383,6 +1385,23 @@ static const NSInteger XRG3DTagToggleButton    = 9113;
     ] tag:XRG3DTagTargetFPS];
 
     NSButton *bloomBtn = [self xrg3DCheckboxWithTitle:@"HDR Bloom & Emissive Glow" tag:XRG3DTagBloom];
+    NSSlider *bloomSlider = [NSSlider sliderWithValue:0.75 minValue:0.0 maxValue:2.0 target:self action:@selector(threeDPrefChanged:)];
+    bloomSlider.tag = XRG3DTagBloomStrength;
+    bloomSlider.continuous = YES;
+    bloomSlider.translatesAutoresizingMaskIntoConstraints = NO;
+    [bloomSlider.widthAnchor constraintEqualToConstant:220.0].active = YES;
+
+    NSTextField *bloomValLbl = [NSTextField labelWithString:@"75%"];
+    bloomValLbl.tag = XRG3DTagBloomStrengthLabel;
+    bloomValLbl.alignment = NSTextAlignmentRight;
+    bloomValLbl.font = [NSFont monospacedDigitSystemFontOfSize:[NSFont smallSystemFontSize] weight:NSFontWeightMedium];
+    bloomValLbl.translatesAutoresizingMaskIntoConstraints = NO;
+    [bloomValLbl.widthAnchor constraintEqualToConstant:44.0].active = YES;
+
+    NSStackView *bloomRow = [NSStackView stackViewWithViews:@[bloomSlider, bloomValLbl]];
+    bloomRow.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    bloomRow.spacing = 8.0;
+
     NSButton *pauseBtn = [self xrg3DCheckboxWithTitle:@"Auto-pause 3D rendering when hidden or minimized" tag:XRG3DTagAutoPause];
     NSButton *launchBtn = [self xrg3DCheckboxWithTitle:@"Reopen 3D Mode automatically at launch" tag:XRG3DTagReopenAtLaunch];
 
@@ -1413,6 +1432,7 @@ static const NSInteger XRG3DTagToggleButton    = 9113;
         @[[self xrg3DLabel:@"Colormap:" alignRight:YES], cmapPop],
         @[[self xrg3DLabel:@"Frame Rate:" alignRight:YES], fpsPop],
         @[[NSGridCell emptyContentView], bloomBtn],
+        @[[self xrg3DLabel:@"Bloom Strength:" alignRight:YES], bloomRow],
         @[[NSGridCell emptyContentView], pauseBtn],
         @[[NSGridCell emptyContentView], launchBtn],
         @[[self xrg3DLabel:@"Status:" alignRight:YES], statusLabel],
@@ -1472,7 +1492,16 @@ static const NSInteger XRG3DTagToggleButton    = 9113;
     [fpsPop selectItemAtIndex:(fps == 30 ? 1 : 0)];
 
     NSButton *bloomBtn = [ThreeDPrefView viewWithTag:XRG3DTagBloom];
-    bloomBtn.state = [defs boolForKey:XRG_3DBloomEnabled] ? NSControlStateValueOn : NSControlStateValueOff;
+    BOOL bloomEnabled = [defs boolForKey:XRG_3DBloomEnabled];
+    bloomBtn.state = bloomEnabled ? NSControlStateValueOn : NSControlStateValueOff;
+
+    float bloomStr = [defs objectForKey:XRG_3DBloomStrength] ? [defs floatForKey:XRG_3DBloomStrength] : 0.75f;
+    bloomStr = fminf(2.0f, fmaxf(0.0f, bloomStr));
+    NSSlider *bloomSlider = [ThreeDPrefView viewWithTag:XRG3DTagBloomStrength];
+    bloomSlider.doubleValue = bloomStr;
+    bloomSlider.enabled = bloomEnabled;
+    NSTextField *bloomValLbl = [ThreeDPrefView viewWithTag:XRG3DTagBloomStrengthLabel];
+    bloomValLbl.stringValue = [NSString stringWithFormat:@"%d%%", (int)lrintf(bloomStr * 100.0f)];
 
     NSButton *pauseBtn = [ThreeDPrefView viewWithTag:XRG3DTagAutoPause];
     pauseBtn.state = [defs boolForKey:XRG_3DAutoPauseHidden] ? NSControlStateValueOn : NSControlStateValueOff;
@@ -1498,6 +1527,15 @@ static const NSInteger XRG3DTagToggleButton    = 9113;
             : @"Closed — Three.js selected (uses WebGPU when available, WebGL2 fallback)";
         toggleBtn.title = @"Open 3D Mode";
     }
+    NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
+    BOOL bloomEnabled = [defs boolForKey:XRG_3DBloomEnabled];
+    float bloomStr = [defs objectForKey:XRG_3DBloomStrength] ? [defs floatForKey:XRG_3DBloomStrength] : 0.75f;
+    bloomStr = fminf(2.0f, fmaxf(0.0f, bloomStr));
+    NSSlider *bloomSlider = [ThreeDPrefView viewWithTag:XRG3DTagBloomStrength];
+    bloomSlider.doubleValue = bloomStr;
+    bloomSlider.enabled = bloomEnabled;
+    NSTextField *bloomValLbl = [ThreeDPrefView viewWithTag:XRG3DTagBloomStrengthLabel];
+    bloomValLbl.stringValue = [NSString stringWithFormat:@"%d%%", (int)lrintf(bloomStr * 100.0f)];
 }
 
 - (IBAction)threeDPrefChanged:(id)sender {
@@ -1521,6 +1559,11 @@ static const NSInteger XRG3DTagToggleButton    = 9113;
         [defs setInteger:([sender indexOfSelectedItem] == 1 ? 30 : 60) forKey:XRG_3DTargetFPS];
     } else if (tag == XRG3DTagBloom) {
         [defs setBool:([sender state] == NSControlStateValueOn) forKey:XRG_3DBloomEnabled];
+    } else if (tag == XRG3DTagBloomStrength) {
+        float val = fminf(2.0f, fmaxf(0.0f, [sender floatValue]));
+        [defs setFloat:val forKey:XRG_3DBloomStrength];
+        NSTextField *bloomValLbl = [ThreeDPrefView viewWithTag:XRG3DTagBloomStrengthLabel];
+        bloomValLbl.stringValue = [NSString stringWithFormat:@"%d%%", (int)lrintf(val * 100.0f)];
     } else if (tag == XRG3DTagAutoPause) {
         [defs setBool:([sender state] == NSControlStateValueOn) forKey:XRG_3DAutoPauseHidden];
     } else if (tag == XRG3DTagReopenAtLaunch) {

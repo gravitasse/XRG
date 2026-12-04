@@ -27,8 +27,9 @@ export async function createRendererHost(container, width, height) {
           setSize(w, h) {
             renderer.setSize(w, h);
           },
-          setBloomStrength() {
-            // WebGPU renders directly with ACES/Reinhard tone mapping and emissive geometry.
+          setBloomStrength(strength) {
+            const clamped = Math.max(0, Math.min(2, Number(strength) || 0));
+            renderer.toneMappingExposure = 0.95 + clamped * 0.25;
           },
           render(scene, camera) {
             renderer.render(scene, camera);
@@ -65,15 +66,17 @@ export async function createRendererHost(container, width, height) {
   const renderPass = new RenderPass(sceneStub, cameraStub);
   composer.addPass(renderPass);
 
+  const bloomW = Math.max(1, Math.floor(width * 0.5));
+  const bloomH = Math.max(1, Math.floor(height * 0.5));
   const bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(width, height),
-    0.78, // strength
+    new THREE.Vector2(bloomW, bloomH),
+    0.75, // strength
     0.48, // radius
     0.10  // threshold
   );
   composer.addPass(bloomPass);
 
-  let currentBloomStrength = 0.78;
+  let currentBloomStrength = 0.75;
 
   return {
     backendName: 'WebGL2',
@@ -81,7 +84,7 @@ export async function createRendererHost(container, width, height) {
     setSize(w, h) {
       renderer.setSize(w, h);
       composer.setSize(w, h);
-      bloomPass.setSize(w, h);
+      bloomPass.setSize(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5)));
     },
     setBloomStrength(strength) {
       currentBloomStrength = strength;

@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { heatRampColor } from '../colormaps.js';
+import { heatRampColorInto } from '../colormaps.js';
+
+const tmpVec = new THREE.Vector3();
+const IDLE_THERMAL_COLOR = new THREE.Color(0x4b5563);
 
 function createWireframeEdges(geometry, color, opacity = 0.85) {
   const edges = new THREE.EdgesGeometry(geometry, 12);
@@ -87,9 +90,17 @@ export function createTopologyScene(initialTheme) {
   let coreSmoothed = [];
 
   function rebuildCPUCores(count, visualStyle, fg1, fg2) {
+    for (const p of cpuPillars) {
+      const clickIdx = clickableObjects.indexOf(p.mesh);
+      if (clickIdx >= 0) clickableObjects.splice(clickIdx, 1);
+      for (const child of p.mesh.children) {
+        child.geometry?.dispose?.();
+        child.material?.dispose?.();
+      }
+      p.mat?.dispose?.();
+    }
     while (cpuGroup.children.length > 0) {
-      const c = cpuGroup.children[0];
-      cpuGroup.remove(c);
+      cpuGroup.remove(cpuGroup.children[0]);
     }
     cpuPillars = [];
     coreSmoothed = new Array(count).fill(0);
@@ -414,14 +425,15 @@ export function createTopologyScene(initialTheme) {
     socMesh.scale.setScalar(socPulse);
     socHalo.rotation.z += dt * (0.5 + cpuAvg * 1.5);
     if (currentVisualStyle === 3) {
-      coreMat.emissive.copy(heatRampColor(cpuAvg));
+      heatRampColorInto(cpuAvg, coreMat.emissive);
       coreMat.emissiveIntensity = 0.4 + cpuAvg * 1.3;
     }
 
     // Animate CPU pillars smoothly from 8 Hz fastValues
+    const smoothFactor = 1 - Math.exp(-dt * 12);
     for (let i = 0; i < cpuPillars.length; i++) {
       const target = Math.max(0, Math.min(1, (Number(fastValues[i] || 0)) / 100));
-      coreSmoothed[i] += (target - coreSmoothed[i]) * Math.min(1, dt * 10);
+      coreSmoothed[i] += (target - coreSmoothed[i]) * smoothFactor;
       const val = coreSmoothed[i];
       const p = cpuPillars[i];
       if (currentVisualStyle === 1) {
@@ -436,7 +448,7 @@ export function createTopologyScene(initialTheme) {
       }
       if (currentVisualStyle === 3) {
         p.mat.color.setHex(0x1a2030);
-        p.mat.emissive.copy(heatRampColor(val));
+        heatRampColorInto(val, p.mat.emissive);
         p.mat.emissiveIntensity = 0.35 + val * 1.45;
       } else {
         p.mat.emissiveIntensity = 0.2 + val * 1.1;
@@ -447,7 +459,7 @@ export function createTopologyScene(initialTheme) {
     gpuGroup.position.y = 2.5 + Math.sin(elapsed * 1.2) * 0.4;
     vramRing.rotation.z += dt * (0.4 + gpuUtil * 2.2);
     if (currentVisualStyle === 3) {
-      gpuMat.emissive.copy(heatRampColor(gpuUtil));
+      heatRampColorInto(gpuUtil, gpuMat.emissive);
       gpuMat.emissiveIntensity = 0.35 + gpuUtil * 1.3;
     } else {
       gpuMat.emissiveIntensity = 0.25 + gpuUtil * 0.95;
@@ -465,7 +477,7 @@ export function createTopologyScene(initialTheme) {
       const frac = Math.max(0.05, Math.min(1, memKeys[seg.key] * 2.2));
       seg.mesh.scale.y = 0.35 + frac * 1.1;
       if (currentVisualStyle === 3) {
-        seg.mat.emissive.copy(heatRampColor(memPct));
+        heatRampColorInto(memPct, seg.mat.emissive);
       } else {
         seg.mat.emissiveIntensity = 0.2 + frac * 0.7;
       }
@@ -481,7 +493,11 @@ export function createTopologyScene(initialTheme) {
     // Thermal & Fan turbines
     thermalMesh.rotation.y += dt * 0.35;
     if (currentVisualStyle === 3) {
-      thermalMat.emissive.copy(sensors.length > 0 ? heatRampColor(tempRatio) : new THREE.Color(0x4b5563));
+      if (sensors.length > 0) {
+        heatRampColorInto(tempRatio, thermalMat.emissive);
+      } else {
+        thermalMat.emissive.copy(IDLE_THERMAL_COLOR);
+      }
       thermalMat.emissiveIntensity = sensors.length > 0 ? 0.4 + tempRatio * 1.4 : 0.25;
     }
     const fans = snap?.thermal?.fans || [];
@@ -517,7 +533,6 @@ export function createTopologyScene(initialTheme) {
       thermal: tempRatio,
       battery: batteryGroup.visible ? (snap?.battery?.isCharging ? 0.8 : 0.25) : 0,
     };
-    const tmpVec = new THREE.Vector3();
     for (const bus of buses) {
       if (!bus.points.visible) continue;
       const load = busLoads[bus.id] ?? 0.1;

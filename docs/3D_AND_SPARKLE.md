@@ -4,8 +4,8 @@
 
 XRG includes an optional **3D Mode** (`⌘3`, right-click → **Open 3D Mode**, or from the menu bar meter) powered by two switchable rendering engines in **Preferences → 3D Mode**:
 
-1. **Three.js (`WebGPU` → `WebGL2` auto-fallback)** — Hosted in an offline `WKWebView` using a custom `xrg3d://` scheme (`Resources/3D/`). Uses Three.js `WebGPURenderer` when `navigator.gpu` and a valid GPU adapter are exposed, and falls back seamlessly to `WebGLRenderer` (WebGL2 + `EffectComposer` + `UnrealBloomPass` + `ReinhardToneMapping`).
-2. **Native Metal (`MTKView`)** — Pure Metal renderer (`3D/metal/XRG3DShaders.metal`) with custom offscreen HDR bloom, triple-buffered `MTLBuffer` waterfall ring (`dispatch_semaphore_t` frame synchronization), raised frequency ridge overlay, procedural geometry, and lightweight AppKit overlay controls (`~20–30 MB` RAM while open).
+1. **Three.js (`WebGPU` → `WebGL2` auto-fallback)** — Hosted in an offline `WKWebView` using a custom `xrg3d://` scheme (`Resources/3D/`). Uses Three.js `WebGPURenderer` when `navigator.gpu` and a valid GPU adapter are exposed, and falls back seamlessly to `WebGLRenderer` (WebGL2 + `EffectComposer` + half-resolution `UnrealBloomPass` + `ReinhardToneMapping`) with cached 256-entry colormap LUTs.
+2. **Native Metal (`MTKView`)** — Pure Metal renderer (`3D/metal/XRG3DShaders.metal`) with custom quarter-resolution offscreen HDR bloom, triple-buffered `MTLBuffer` waterfall ring (`dispatch_semaphore_t` frame synchronization), raised frequency ridge overlay, damped camera controls, procedural geometry, and lightweight AppKit overlay controls (`~20–30 MB` RAM while open).
 
 Both engines share `XRGTelemetryHub` (`Utility/XRGTelemetryHub.{h,m}`) and `XRGTelemetrySnapshot`, so switching engines in Preferences swaps the renderer cleanly and tears down the previous backend with zero leftover GPU or helper-process overhead.
 
@@ -24,7 +24,7 @@ Configurable in **Preferences → 3D Mode**:
   - **Colormaps**: *XRG Active Theme*, *Inferno*, *Magma*, *Plasma*, and *Viridis*.
 - **3D Time-Ribbons**: Extruded glowing history ribbons for CPU, GPU, Memory, Disk, and Network.
 
-Press **`H`** inside 3D Mode to toggle Cinema Mode (hide/show the floating HUD).
+Press **`H`** inside 3D Mode to toggle Cinema Mode (hide/show the floating HUD). When HDR Bloom is enabled in a dark theme, use the **Bloom** slider (`0%–200%`) in **Preferences → 3D Mode** or in the bottom 3D HUD bar to dial glow intensity up or down live.
 
 ### Updating the 3D Web Bundle
 The prebuilt Three.js assets are committed under `Resources/3D/`, so `xcodebuild` and GitHub Actions do not require Node.js. When editing files in `3D/web/src/`, rebuild the offline bundle with:

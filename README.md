@@ -42,7 +42,9 @@ What's new in 3.4
   window in-place.
 - **Two selectable 3D rendering engines** — Choose in **Preferences → 3D Mode** between
   **Three.js (`WebGPU` / `WebGL2` auto-fallback)** (offline `WKWebView` bundle) and **Native Metal**
-  (`MTKView` with offscreen HDR bloom for low memory overhead).
+  (`MTKView` with low memory overhead). Both support damped camera controls, half-/quarter-resolution
+  HDR bloom, and an adjustable **Bloom Strength (`0%–200%`)** slider in **Preferences → 3D Mode** and
+  the in-window HUD (whenever HDR bloom is enabled in dark themes).
 - **Archorus System Topology & 3D Time-Ribbons** — Live 3D view of CPU cores, GPU/VRAM, memory,
   disk, network, thermal sensors/fans, battery, and top processes with **Tactical Neon**,
   **Polyhedra**, **Hollow Wireframe**, and **Thermal Heat** styles, plus extruded 3D history ribbons.

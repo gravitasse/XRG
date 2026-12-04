@@ -52,12 +52,15 @@ export function applyThemeToScene(scene, theme, visualStyle) {
   }
 }
 
-export function bloomStrengthForTheme(theme, visualStyle, bloomEnabled) {
+export function bloomStrengthForTheme(theme, visualStyle, bloomEnabled, bloomStrength = 0.75) {
   if (!bloomEnabled) return 0;
   const isDark = theme?.isDark !== false;
   if (!isDark) return 0;
-  if (visualStyle === 1) return 0.72; // Polyhedra crisp edges
-  if (visualStyle === 2) return 0.95; // Hollow wireframe
-  if (visualStyle === 3) return 0.65; // Heat
-  return 0.78;
+  const base = Math.max(0, Math.min(2, Number.isFinite(Number(bloomStrength)) ? Number(bloomStrength) : 0.75));
+  if (base <= 0.001) return 0;
+  let factor = 1.0;
+  if (visualStyle === 1) factor = 0.92;      // Polyhedra crisp edges
+  else if (visualStyle === 2) factor = 1.18; // Hollow wireframe
+  else if (visualStyle === 3) factor = 0.85; // Thermal Heat
+  return Math.min(2.2, base * factor);
 }

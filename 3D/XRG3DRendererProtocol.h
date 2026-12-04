@@ -86,6 +86,7 @@ typedef NS_ENUM(NSInteger, XRG3DColormap) {
 - (void)renderer:(id<XRG3DRendererView>)renderer didSelectWaterfallSource:(XRG3DWaterfallSource)source;
 - (void)renderer:(id<XRG3DRendererView>)renderer didSelectWaterfallStyle:(XRG3DWaterfallStyle)style;
 - (void)renderer:(id<XRG3DRendererView>)renderer didSelectColormap:(XRG3DColormap)colormap;
+- (void)renderer:(id<XRG3DRendererView>)renderer didChangeBloomStrength:(float)strength;
 - (void)rendererDidRequestOpenPreferences:(id<XRG3DRendererView>)renderer;
 - (void)rendererDidFailToInitialize:(id<XRG3DRendererView>)renderer reason:(NSString *)reason;
 @end

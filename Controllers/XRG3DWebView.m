@@ -304,6 +304,10 @@ static NSString * const XRG3DMessageName = @"xrg3d";
         if ([self.rendererDelegate respondsToSelector:@selector(renderer:didSelectColormap:)]) {
             [self.rendererDelegate renderer:self didSelectColormap:(XRG3DColormap)[body[@"value"] integerValue]];
         }
+    } else if ([type isEqualToString:@"bloomStrength"]) {
+        if ([self.rendererDelegate respondsToSelector:@selector(renderer:didChangeBloomStrength:)]) {
+            [self.rendererDelegate renderer:self didChangeBloomStrength:[body[@"value"] floatValue]];
+        }
     } else if ([type isEqualToString:@"openPreferences"]) {
         if ([self.rendererDelegate respondsToSelector:@selector(rendererDidRequestOpenPreferences:)]) {
             [self.rendererDelegate rendererDidRequestOpenPreferences:self];

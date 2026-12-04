@@ -109,6 +109,8 @@ NSString * const XRG3DStateDidChangeNotification = @"XRG3DStateDidChangeNotifica
     NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
     NSInteger fps = [defs integerForKey:XRG_3DTargetFPS];
     if (fps != 30 && fps != 60) fps = 60;
+    float bloomStrength = [defs objectForKey:XRG_3DBloomStrength] ? [defs floatForKey:XRG_3DBloomStrength] : 0.75f;
+    bloomStrength = fminf(2.0f, fmaxf(0.0f, bloomStrength));
     return @{
         @"engine": @([self configuredEngine]),
         @"sceneMode": @([defs integerForKey:XRG_3DSceneMode]),
@@ -118,6 +120,7 @@ NSString * const XRG3DStateDidChangeNotification = @"XRG3DStateDidChangeNotifica
         @"colormap": @([defs integerForKey:XRG_3DColormap]),
         @"targetFPS": @(fps),
         @"bloomEnabled": @([defs boolForKey:XRG_3DBloomEnabled]),
+        @"bloomStrength": @(bloomStrength),
     };
 }
 
@@ -547,6 +550,13 @@ NSString * const XRG3DStateDidChangeNotification = @"XRG3DStateDidChangeNotifica
     (void)renderer;
     [[NSUserDefaults standardUserDefaults] setInteger:colormap forKey:XRG_3DColormap];
     [self.rendererView applyConfiguration:[self currentConfigurationDictionary]];
+}
+
+- (void)renderer:(id<XRG3DRendererView>)renderer didChangeBloomStrength:(float)strength {
+    (void)renderer;
+    float clamped = fminf(2.0f, fmaxf(0.0f, strength));
+    [[NSUserDefaults standardUserDefaults] setFloat:clamped forKey:XRG_3DBloomStrength];
+    [[NSNotificationCenter defaultCenter] postNotificationName:XRG3DStateDidChangeNotification object:self];
 }
 
 - (void)rendererDidRequestOpenPreferences:(id<XRG3DRendererView>)renderer {

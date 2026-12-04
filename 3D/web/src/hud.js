@@ -81,6 +81,12 @@ export function createHUD(rootEl, callbacks) {
         <span style="font-size:11px; color:var(--xrg-muted)">Back → Front: CPU · GPU · Memory · Disk · Network</span>
       </div>
 
+      <div class="glass-pill bloom-ctrl" id="hud-bloom-wrap" title="Adjust Bloom Strength">
+        <span class="bloom-label">Bloom</span>
+        <input class="pill-slider" id="hud-bloom-slider" type="range" min="0" max="2" step="0.05" value="0.75" />
+        <span class="bloom-val" id="hud-bloom-val">75%</span>
+      </div>
+
       <div class="glass-pill" style="font-size:11px; color:var(--xrg-muted)">
         <span>Drag: Orbit · Scroll: Zoom · H: Hide HUD</span>
       </div>
@@ -99,6 +105,9 @@ export function createHUD(rootEl, callbacks) {
   const wfStyle = rootEl.querySelector('#wf-style');
   const wfCmap = rootEl.querySelector('#wf-cmap');
   const wfAudioStatus = rootEl.querySelector('#wf-audio-status');
+  const bloomWrap = rootEl.querySelector('#hud-bloom-wrap');
+  const bloomSlider = rootEl.querySelector('#hud-bloom-slider');
+  const bloomVal = rootEl.querySelector('#hud-bloom-val');
   const orbitBtn = rootEl.querySelector('#btn-orbit');
   const inspectorCard = rootEl.querySelector('#inspector-card');
   const inspectorTitle = rootEl.querySelector('#inspector-title');
@@ -142,6 +151,24 @@ export function createHUD(rootEl, callbacks) {
     callbacks.onColormap?.(v);
   });
 
+  let lastBloomPost = 0;
+  bloomSlider.addEventListener('input', () => {
+    const v = Math.max(0, Math.min(2, Number(bloomSlider.value) || 0));
+    bloomVal.textContent = `${Math.round(v * 100)}%`;
+    callbacks.onBloomStrength?.(v);
+    const now = performance.now();
+    if (now - lastBloomPost > 80) {
+      lastBloomPost = now;
+      postNative({ type: 'bloomStrength', value: v });
+    }
+  });
+  bloomSlider.addEventListener('change', () => {
+    const v = Math.max(0, Math.min(2, Number(bloomSlider.value) || 0));
+    bloomVal.textContent = `${Math.round(v * 100)}%`;
+    callbacks.onBloomStrength?.(v);
+    postNative({ type: 'bloomStrength', value: v });
+  });
+
   orbitBtn.addEventListener('click', () => {
     const next = !orbitBtn.classList.contains('active');
     orbitBtn.classList.toggle('active', next);
@@ -166,7 +193,7 @@ export function createHUD(rootEl, callbacks) {
     setBackendName(name) {
       backendEl.textContent = name || 'WebGL2';
     },
-    syncConfig(cfg) {
+    syncConfig(cfg, theme) {
       const scene = Number(cfg.sceneMode || 0);
       const style = Number(cfg.visualStyle || 0);
       rootEl.querySelectorAll('#hud-scene-tabs [data-scene]').forEach((b) => {
@@ -182,6 +209,16 @@ export function createHUD(rootEl, callbacks) {
       wfSource.value = String(cfg.waterfallSource ?? 0);
       wfStyle.value = String(cfg.waterfallStyle ?? 0);
       wfCmap.value = String(cfg.colormap ?? 0);
+
+      const isDark = theme ? theme.isDark !== false : true;
+      const showBloom = Boolean(cfg.bloomEnabled) && isDark;
+      bloomWrap.style.display = showBloom ? 'inline-flex' : 'none';
+      const bStr = Number.isFinite(Number(cfg.bloomStrength)) ? Number(cfg.bloomStrength) : 0.75;
+      if (document.activeElement !== bloomSlider) {
+        bloomSlider.value = String(bStr);
+      }
+      bloomVal.textContent = `${Math.round(bStr * 100)}%`;
+
       if (scene !== 0) inspectorCard.classList.add('hidden');
     },
     updateMetrics(snap) {

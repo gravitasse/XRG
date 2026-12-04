@@ -84,6 +84,7 @@ typedef struct network_interface_stats {
 #define XRG_3DColormap                  @"xrg3DColormap"
 #define XRG_3DTargetFPS                 @"xrg3DTargetFPS"
 #define XRG_3DBloomEnabled              @"xrg3DBloomEnabled"
+#define XRG_3DBloomStrength             @"xrg3DBloomStrength"
 #define XRG_3DAutoPauseHidden           @"xrg3DAutoPauseHidden"
 #define XRG_3DWindowFrame               @"xrg3DWindowFrame"
 

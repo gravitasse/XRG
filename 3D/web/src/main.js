@@ -7,14 +7,16 @@ import { createWaterfallScene } from './scenes/waterfall.js';
 import { createRibbonsScene } from './scenes/ribbons.js';
 import { createHUD } from './hud.js';
 
+const wfScratchBins = new Float32Array(128);
+
 function decodeBase64Float32Bytes(b64) {
   const raw = atob(b64);
-  const len = raw.length;
-  const out = new Float32Array(len);
-  for (let i = 0; i < len; i++) {
-    out[i] = raw.charCodeAt(i) / 255.0;
+  const n = Math.min(raw.length, wfScratchBins.length);
+  for (let i = 0; i < n; i++) {
+    wfScratchBins[i] = raw.charCodeAt(i) / 255.0;
   }
-  return out;
+  if (n < wfScratchBins.length) wfScratchBins.fill(0, n);
+  return wfScratchBins;
 }
 
 async function bootstrap() {
@@ -31,6 +33,7 @@ async function bootstrap() {
       colormap: 0,
       targetFPS: 60,
       bloomEnabled: true,
+      bloomStrength: 0.75,
     },
     paused: false,
     autoOrbit: false,
@@ -90,12 +93,14 @@ async function bootstrap() {
 
     applyThemeToDOM(state.theme);
     applyThemeToScene(scene, state.theme, state.config.visualStyle);
-    host.setBloomStrength(bloomStrengthForTheme(state.theme, state.config.visualStyle, state.config.bloomEnabled));
+    host.setBloomStrength(
+      bloomStrengthForTheme(state.theme, state.config.visualStyle, state.config.bloomEnabled, state.config.bloomStrength)
+    );
 
     topology.applyVisualStyleAndTheme(state.theme, state.config.visualStyle);
     waterfall.applyConfig(state.theme, state.config.waterfallStyle, state.config.colormap);
     ribbons.applyTheme(state.theme);
-    hud.syncConfig(state.config);
+    hud.syncConfig(state.config, state.theme);
   }
 
   const hud = createHUD(hudRoot, {
@@ -109,7 +114,10 @@ async function bootstrap() {
       applyAllConfig();
     },
     onWaterfallSource(src) {
-      state.config.waterfallSource = src;
+      if (state.config.waterfallSource !== src) {
+        state.config.waterfallSource = src;
+        waterfall.resetData();
+      }
     },
     onWaterfallStyle(wfStyle) {
       state.config.waterfallStyle = wfStyle;
@@ -119,6 +127,12 @@ async function bootstrap() {
     onColormap(cmap) {
       state.config.colormap = cmap;
       applyAllConfig();
+    },
+    onBloomStrength(strength) {
+      state.config.bloomStrength = strength;
+      host.setBloomStrength(
+        bloomStrengthForTheme(state.theme, state.config.visualStyle, state.config.bloomEnabled, strength)
+      );
     },
     onCameraPreset(name) {
       tweenCameraTo(activeSceneObj().getCameraPreset(name));
@@ -196,8 +210,12 @@ async function bootstrap() {
     },
     receiveConfig(cfg) {
       const prevScene = state.config.sceneMode;
+      const prevWfSource = state.config.waterfallSource;
       const prevWfStyle = state.config.waterfallStyle;
       state.config = { ...state.config, ...(cfg || {}) };
+      if (prevWfSource !== state.config.waterfallSource) {
+        waterfall.resetData();
+      }
       applyAllConfig();
       if (prevScene !== state.config.sceneMode || (state.config.sceneMode === 1 && prevWfStyle !== state.config.waterfallStyle)) {
         tweenCameraTo(activeSceneObj().getCameraPreset());
@@ -226,8 +244,11 @@ async function bootstrap() {
       lastTime = now;
       return;
     }
-    const minInterval = 1000 / (state.config.targetFPS === 30 ? 30 : 60);
-    if (now - lastRenderTime < minInterval * 0.92) return;
+    if (state.config.targetFPS === 30) {
+      if (now - lastRenderTime < 28.0) return;
+    } else if (now - lastRenderTime < 13.5) {
+      return;
+    }
 
     const dt = Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;

@@ -35,6 +35,7 @@
 #define XRG_WF_SLICES 96
 #define XRG_RIBBON_LEN 120
 #define XRG_MAX_INFLIGHT_FRAMES 3
+#define XRG_MAX_CPU_CORES 256
 
 typedef struct {
     simd_float4x4 viewProj;
@@ -167,6 +168,9 @@ static simd_float4 XRGHeatColor(float t) {
     NSUInteger _frameIndex;
     float _wfRingCPU[XRG_WF_SLICES * XRG_WF_BINS];
     BOOL _wfSlotDirty[XRG_MAX_INFLIGHT_FRAMES];
+    float _smoothedCores[XRG_MAX_CPU_CORES];
+    float _ribbonNorm[5][XRG_RIBBON_LEN];
+    NSTimeInterval _lastBloomReportTime;
 }
 
 @property (nonatomic, readwrite) BOOL isMetalAvailable;
@@ -215,6 +219,7 @@ static simd_float4 XRGHeatColor(float t) {
 @property (nonatomic) XRG3DColormap colormap;
 @property (nonatomic) NSInteger targetFPS;
 @property (nonatomic) BOOL bloomEnabled;
+@property (nonatomic) float bloomStrength;
 @property (nonatomic) BOOL isDark;
 
 @property (nonatomic) simd_float4 bgColor;
@@ -228,6 +233,10 @@ static simd_float4 XRGHeatColor(float t) {
 @property (nonatomic) float camPitch;
 @property (nonatomic) float camDistance;
 @property (nonatomic) simd_float3 camTarget;
+@property (nonatomic) float targetCamYaw;
+@property (nonatomic) float targetCamPitch;
+@property (nonatomic) float targetCamDistance;
+@property (nonatomic) simd_float3 targetCamTarget;
 @property (nonatomic) BOOL autoOrbit;
 @property (nonatomic) NSTimeInterval startTime;
 @property (nonatomic) NSTimeInterval lastFrameTime;
@@ -236,7 +245,6 @@ static simd_float4 XRGHeatColor(float t) {
 // Telemetry state
 @property (nonatomic, strong, nullable) XRGTelemetrySnapshot *latestSnapshot;
 @property (nonatomic, copy) NSArray<NSNumber *> *fastCPUValues;
-@property (nonatomic, strong) NSMutableArray<NSNumber *> *smoothedCores;
 
 // Lightweight Overlay HUD
 @property (nonatomic, strong, nullable) NSVisualEffectView *topBar;
@@ -244,6 +252,9 @@ static simd_float4 XRGHeatColor(float t) {
 @property (nonatomic, strong, nullable) NSSegmentedControl *sceneSegment;
 @property (nonatomic, strong, nullable) NSPopUpButton *contextStylePop;
 @property (nonatomic, strong, nullable) NSPopUpButton *contextCmapPop;
+@property (nonatomic, strong, nullable) NSStackView *bloomStack;
+@property (nonatomic, strong, nullable) NSSlider *bloomSlider;
+@property (nonatomic, strong, nullable) NSTextField *bloomValueLabel;
 @property (nonatomic, strong, nullable) NSTextField *metricsLabel;
 @property (nonatomic, strong, nullable) NSTextField *audioStatusLabel;
 @property (nonatomic, strong, nullable) NSButton *orbitButton;
@@ -260,6 +271,7 @@ static simd_float4 XRGHeatColor(float t) {
         _activeBackendName = @"Metal";
         _targetFPS = 60;
         _bloomEnabled = YES;
+        _bloomStrength = 0.75f;
         _isDark = YES;
         _bgColor = simd_make_float4(0.043f, 0.059f, 0.102f, 1.0f);
         _graphBGColor = simd_make_float4(0.055f, 0.082f, 0.141f, 1.0f);
@@ -271,12 +283,18 @@ static simd_float4 XRGHeatColor(float t) {
         _camPitch = 0.46f;
         _camDistance = 80.0f;
         _camTarget = simd_make_float3(0, 0, 0);
+        _targetCamYaw = _camYaw;
+        _targetCamPitch = _camPitch;
+        _targetCamDistance = _camDistance;
+        _targetCamTarget = _camTarget;
         _startTime = [NSDate timeIntervalSinceReferenceDate];
         _lastFrameTime = _startTime;
-        _smoothedCores = [NSMutableArray array];
+        _lastBloomReportTime = 0;
         _inFlightSemaphore = dispatch_semaphore_create(XRG_MAX_INFLIGHT_FRAMES);
         _frameIndex = 0;
         memset(_wfRingCPU, 0, sizeof(_wfRingCPU));
+        memset(_smoothedCores, 0, sizeof(_smoothedCores));
+        memset(_ribbonNorm, 0, sizeof(_ribbonNorm));
         for (NSUInteger i = 0; i < XRG_MAX_INFLIGHT_FRAMES; i++) {
             _wfSlotDirty[i] = YES;
         }
@@ -662,8 +680,9 @@ static simd_float4 XRGHeatColor(float t) {
     dDesc.storageMode = MTLStorageModePrivate;
     self.depthTex = [self.device newTextureWithDescriptor:dDesc];
 
-    NSUInteger bw = MAX((NSUInteger)1, w / 2);
-    NSUInteger bh = MAX((NSUInteger)1, h / 2);
+    // Quarter-resolution bloom targets reduce GPU fill-rate while smoothing the glow halo.
+    NSUInteger bw = MAX((NSUInteger)1, w / 4);
+    NSUInteger bh = MAX((NSUInteger)1, h / 4);
     MTLTextureDescriptor *bDesc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float
                                                                                      width:bw height:bh mipmapped:NO];
     bDesc.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
@@ -764,6 +783,29 @@ static simd_float4 XRGHeatColor(float t) {
     ctxCmap.action = @selector(hudColormapChanged:);
     self.contextCmapPop = ctxCmap;
 
+    NSTextField *bloomLbl = [NSTextField labelWithString:@"Bloom"];
+    bloomLbl.font = [NSFont systemFontOfSize:10.5];
+    bloomLbl.textColor = [NSColor secondaryLabelColor];
+
+    NSSlider *bloomSlider = [NSSlider sliderWithValue:0.75 minValue:0.0 maxValue:2.0 target:self action:@selector(hudBloomChanged:)];
+    bloomSlider.continuous = YES;
+    bloomSlider.controlSize = NSControlSizeSmall;
+    bloomSlider.translatesAutoresizingMaskIntoConstraints = NO;
+    [bloomSlider.widthAnchor constraintEqualToConstant:72.0].active = YES;
+    self.bloomSlider = bloomSlider;
+
+    NSTextField *bloomVal = [NSTextField labelWithString:@"75%"];
+    bloomVal.font = [NSFont monospacedDigitSystemFontOfSize:10.5 weight:NSFontWeightMedium];
+    bloomVal.alignment = NSTextAlignmentRight;
+    bloomVal.translatesAutoresizingMaskIntoConstraints = NO;
+    [bloomVal.widthAnchor constraintEqualToConstant:36.0].active = YES;
+    self.bloomValueLabel = bloomVal;
+
+    NSStackView *bloomStack = [NSStackView stackViewWithViews:@[bloomLbl, bloomSlider, bloomVal]];
+    bloomStack.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    bloomStack.spacing = 4.0;
+    self.bloomStack = bloomStack;
+
     NSTextField *audioLbl = [NSTextField labelWithString:@""];
     audioLbl.font = [NSFont systemFontOfSize:11.0];
     audioLbl.textColor = [NSColor secondaryLabelColor];
@@ -773,7 +815,7 @@ static simd_float4 XRGHeatColor(float t) {
     hint.font = [NSFont systemFontOfSize:10.5];
     hint.textColor = [NSColor secondaryLabelColor];
 
-    NSStackView *botStack = [NSStackView stackViewWithViews:@[ctxStyle, ctxCmap, audioLbl, hint]];
+    NSStackView *botStack = [NSStackView stackViewWithViews:@[ctxStyle, ctxCmap, bloomStack, audioLbl, hint]];
     botStack.orientation = NSUserInterfaceLayoutOrientationHorizontal;
     botStack.spacing = 10.0;
     botStack.translatesAutoresizingMaskIntoConstraints = NO;
@@ -809,6 +851,13 @@ static simd_float4 XRGHeatColor(float t) {
         self.contextStylePop.hidden = YES;
         self.contextCmapPop.hidden = YES;
     }
+
+    BOOL showBloom = self.bloomEnabled && self.isDark;
+    self.bloomStack.hidden = !showBloom;
+    if (self.window.firstResponder != self.bloomSlider) {
+        self.bloomSlider.doubleValue = self.bloomStrength;
+    }
+    self.bloomValueLabel.stringValue = [NSString stringWithFormat:@"%d%%", (int)lrintf(self.bloomStrength * 100.0f)];
 }
 
 - (void)hudSceneChanged:(NSSegmentedControl *)sender {
@@ -831,9 +880,10 @@ static simd_float4 XRGHeatColor(float t) {
     } else if (self.sceneMode == XRG3DSceneModeWaterfall) {
         self.waterfallStyle = (XRG3DWaterfallStyle)idx;
         if (self.waterfallStyle == XRG3DWaterfallStyleTopDown2D) {
-            self.camPitch = 1.54f;
-            self.camYaw = 0.0f;
-            self.camDistance = 82.0f;
+            self.targetCamPitch = 1.54f;
+            self.targetCamYaw = 0.0f;
+            self.targetCamDistance = 82.0f;
+            self.targetCamTarget = simd_make_float3(0, 0, 0);
         }
         if ([self.rendererDelegate respondsToSelector:@selector(renderer:didSelectWaterfallStyle:)]) {
             [self.rendererDelegate renderer:self didSelectWaterfallStyle:self.waterfallStyle];
@@ -845,6 +895,19 @@ static simd_float4 XRGHeatColor(float t) {
     self.colormap = (XRG3DColormap)sender.indexOfSelectedItem;
     if ([self.rendererDelegate respondsToSelector:@selector(renderer:didSelectColormap:)]) {
         [self.rendererDelegate renderer:self didSelectColormap:self.colormap];
+    }
+}
+
+- (void)hudBloomChanged:(NSSlider *)sender {
+    float val = fminf(2.0f, fmaxf(0.0f, sender.floatValue));
+    self.bloomStrength = val;
+    self.bloomValueLabel.stringValue = [NSString stringWithFormat:@"%d%%", (int)lrintf(val * 100.0f)];
+    NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
+    if (now - _lastBloomReportTime > 0.08 || [NSEvent pressedMouseButtons] == 0) {
+        _lastBloomReportTime = now;
+        if ([self.rendererDelegate respondsToSelector:@selector(renderer:didChangeBloomStrength:)]) {
+            [self.rendererDelegate renderer:self didChangeBloomStrength:val];
+        }
     }
 }
 
@@ -885,8 +948,8 @@ static simd_float4 XRGHeatColor(float t) {
     if (event.modifierFlags & NSEventModifierFlagOption) {
         [self panWithDeltaX:(float)event.deltaX deltaY:(float)event.deltaY];
     } else {
-        self.camYaw -= (float)event.deltaX * 0.008f;
-        self.camPitch = fminf(1.54f, fmaxf(-1.2f, self.camPitch + (float)event.deltaY * 0.008f));
+        self.targetCamYaw -= (float)event.deltaX * 0.008f;
+        self.targetCamPitch = fminf(1.54f, fmaxf(-1.2f, self.targetCamPitch + (float)event.deltaY * 0.008f));
     }
 }
 
@@ -895,15 +958,15 @@ static simd_float4 XRGHeatColor(float t) {
 }
 
 - (void)panWithDeltaX:(float)dx deltaY:(float)dy {
-    float scale = self.camDistance * 0.0015f;
-    simd_float3 right = simd_make_float3(cosf(self.camYaw), 0, -sinf(self.camYaw));
-    simd_float3 target = self.camTarget - right * dx * scale;
+    float scale = self.targetCamDistance * 0.0015f;
+    simd_float3 right = simd_make_float3(cosf(self.targetCamYaw), 0, -sinf(self.targetCamYaw));
+    simd_float3 target = self.targetCamTarget - right * dx * scale;
     target.y += dy * scale;
-    self.camTarget = target;
+    self.targetCamTarget = target;
 }
 
 - (void)scrollWheel:(NSEvent *)event {
-    self.camDistance = fminf(240.0f, fmaxf(12.0f, self.camDistance - (float)event.scrollingDeltaY * 0.8f));
+    self.targetCamDistance = fminf(240.0f, fmaxf(12.0f, self.targetCamDistance - (float)event.scrollingDeltaY * 0.8f));
 }
 
 - (void)mouseDown:(NSEvent *)event {
@@ -929,9 +992,52 @@ static simd_float4 XRGHeatColor(float t) {
     double mem = [snapshot.memory[@"usedPercent"] doubleValue];
     NSString *netStr = net >= 1048576.0 ? [NSString stringWithFormat:@"%.1f MB/s", net / 1048576.0]
                                         : [NSString stringWithFormat:@"%.0f KB/s", net / 1024.0];
-    self.metricsLabel.stringValue = [NSString stringWithFormat:@"CPU %.0f%%  GPU %.0f%%  MEM %.0f%%  NET %@",
-                                     snapshot.cpuAverage, gpu, mem, netStr];
-    self.audioStatusLabel.stringValue = snapshot.audioStatus ?: @"";
+    NSString *metricsStr = [NSString stringWithFormat:@"CPU %.0f%%  GPU %.0f%%  MEM %.0f%%  NET %@",
+                            snapshot.cpuAverage, gpu, mem, netStr];
+    if (![self.metricsLabel.stringValue isEqualToString:metricsStr]) {
+        self.metricsLabel.stringValue = metricsStr;
+    }
+    NSString *audioStr = snapshot.audioStatus ?: @"";
+    if (![self.audioStatusLabel.stringValue isEqualToString:audioStr]) {
+        self.audioStatusLabel.stringValue = audioStr;
+    }
+
+    // Pre-cache normalized ribbon series at 1 Hz snapshot cadence so 60 fps rendering allocates nothing.
+    NSArray *cpuH = snapshot.cpuHistory ?: @[];
+    NSArray *gpuH = (snapshot.gpus.count > 0 && snapshot.gpus[0][@"history"]) ? snapshot.gpus[0][@"history"] : @[];
+    NSArray *memH = snapshot.memory[@"history"] ?: @[];
+    NSArray *diskR = snapshot.disk[@"readHistory"] ?: @[];
+    NSArray *diskW = snapshot.disk[@"writeHistory"] ?: @[];
+    NSArray *netRx = snapshot.network[@"rxHistory"] ?: @[];
+    NSArray *netTx = snapshot.network[@"txHistory"] ?: @[];
+
+    float maxVals[5] = {
+        100.0f,
+        100.0f,
+        100.0f,
+        fmaxf(1048576.0f, [snapshot.disk[@"maxBps"] floatValue]),
+        fmaxf(1024.0f, [snapshot.network[@"maxBps"] floatValue]),
+    };
+
+    NSArray *primary[5] = { cpuH, gpuH, memH, diskR, netRx };
+    NSArray *secondary[5] = { nil, nil, nil, diskW, netTx };
+    for (int s = 0; s < 5; s++) {
+        NSArray *a = primary[s];
+        NSArray *b = secondary[s];
+        NSInteger cnt = (NSInteger)a.count;
+        float invMax = 1.0f / fmaxf(1.0f, maxVals[s]);
+        for (int i = 0; i < XRG_RIBBON_LEN; i++) {
+            NSInteger srcIdx = i - (XRG_RIBBON_LEN - cnt);
+            float raw = 0.0f;
+            if (srcIdx >= 0 && srcIdx < cnt) {
+                raw = [a[(NSUInteger)srcIdx] floatValue];
+                if (b && (NSUInteger)srcIdx < b.count) {
+                    raw += [b[(NSUInteger)srcIdx] floatValue];
+                }
+            }
+            _ribbonNorm[s][i] = fminf(1.0f, fmaxf(0.0f, raw * invMax));
+        }
+    }
 }
 
 - (void)applyFastCPUValues:(NSArray<NSNumber *> *)fastValues {
@@ -961,6 +1067,7 @@ static simd_float4 XRGHeatColor(float t) {
     self.fg1Color = XRGColorFromThemeEntry(themeDict[@"fg1"], self.fg1Color);
     self.fg2Color = XRGColorFromThemeEntry(themeDict[@"fg2"], self.fg2Color);
     self.fg3Color = XRGColorFromThemeEntry(themeDict[@"fg3"], self.fg3Color);
+    [self syncHUDControls];
 }
 
 - (void)applyConfiguration:(NSDictionary *)configDict {
@@ -976,6 +1083,8 @@ static simd_float4 XRGHeatColor(float t) {
     self.colormap = (XRG3DColormap)[configDict[@"colormap"] integerValue];
     self.targetFPS = ([configDict[@"targetFPS"] integerValue] == 30) ? 30 : 60;
     self.bloomEnabled = configDict[@"bloomEnabled"] ? [configDict[@"bloomEnabled"] boolValue] : YES;
+    float bloomStr = configDict[@"bloomStrength"] ? [configDict[@"bloomStrength"] floatValue] : 0.75f;
+    self.bloomStrength = fminf(2.0f, fmaxf(0.0f, bloomStr));
 
     if (prevSource != self.waterfallSource) {
         memset(_wfRingCPU, 0, sizeof(_wfRingCPU));
@@ -999,25 +1108,31 @@ static simd_float4 XRGHeatColor(float t) {
 }
 
 - (void)resetCamera {
-    self.camTarget = simd_make_float3(0, 0, 0);
+    self.targetCamTarget = simd_make_float3(0, 0, 0);
     if (self.sceneMode == XRG3DSceneModeWaterfall) {
         if (self.waterfallStyle == XRG3DWaterfallStyleTopDown2D) {
-            self.camYaw = 0.0f;
-            self.camPitch = 1.54f;
-            self.camDistance = 82.0f;
+            self.targetCamYaw = 0.0f;
+            self.targetCamPitch = 1.54f;
+            self.targetCamDistance = 82.0f;
         } else {
-            self.camYaw = 0.62f;
-            self.camPitch = 0.45f;
-            self.camDistance = 82.0f;
+            self.targetCamYaw = 0.62f;
+            self.targetCamPitch = 0.45f;
+            self.targetCamDistance = 82.0f;
         }
     } else if (self.sceneMode == XRG3DSceneModeRibbons) {
-        self.camYaw = 0.65f;
-        self.camPitch = 0.44f;
-        self.camDistance = 76.0f;
+        self.targetCamYaw = 0.65f;
+        self.targetCamPitch = 0.44f;
+        self.targetCamDistance = 76.0f;
     } else {
-        self.camYaw = 0.0f;
-        self.camPitch = 0.46f;
-        self.camDistance = 80.0f;
+        self.targetCamYaw = 0.0f;
+        self.targetCamPitch = 0.46f;
+        self.targetCamDistance = 80.0f;
+    }
+    if (!self.mtkView) {
+        self.camTarget = self.targetCamTarget;
+        self.camYaw = self.targetCamYaw;
+        self.camPitch = self.targetCamPitch;
+        self.camDistance = self.targetCamDistance;
     }
 }
 
@@ -1115,8 +1230,14 @@ static simd_float4 XRGHeatColor(float t) {
     self.lastFrameTime = now;
 
     if (self.autoOrbit) {
-        self.camYaw += dt * 0.25f;
+        self.targetCamYaw += dt * 0.25f;
     }
+
+    float camK = 1.0f - expf(-dt * 12.0f);
+    self.camYaw += (self.targetCamYaw - self.camYaw) * camK;
+    self.camPitch += (self.targetCamPitch - self.camPitch) * camK;
+    self.camDistance += (self.targetCamDistance - self.camDistance) * camK;
+    self.camTarget += (self.targetCamTarget - self.camTarget) * camK;
 
     float aspect = (float)view.drawableSize.width / (float)MAX(1.0, view.drawableSize.height);
     float cp = cosf(self.camPitch), sp = sinf(self.camPitch);
@@ -1128,7 +1249,7 @@ static simd_float4 XRGHeatColor(float t) {
     simd_float4x4 viewM = XRGMatLookAt(eye, self.camTarget, simd_make_float3(0, 1, 0));
     simd_float4x4 projM = XRGMatPerspective(48.0f * (float)M_PI / 180.0f, aspect, 0.2f, 500.0f);
 
-    float bloomStr = (self.bloomEnabled && self.isDark) ? 0.72f : 0.0f;
+    float bloomStr = (self.bloomEnabled && self.isDark) ? self.bloomStrength : 0.0f;
 
     XRG3DFrameUniforms frameU;
     frameU.viewProj = simd_mul(projM, viewM);
@@ -1261,18 +1382,18 @@ static simd_float4 XRGHeatColor(float t) {
          baseColor:self.fg1Color emissive:simd_make_float4(self.fg1Color.xyz, 0.8f) alphaVal:0.75f wireframe:isHollow drawEdges:NO edgeColor:self.fg1Color];
 
     // CPU Core Ring
-    NSUInteger nCores = self.fastCPUValues.count ?: (snap ? snap.cpuCores.count : 0);
-    while (self.smoothedCores.count < nCores) [self.smoothedCores addObject:@0];
+    NSUInteger nCores = MIN((NSUInteger)XRG_MAX_CPU_CORES, self.fastCPUValues.count ?: (snap ? snap.cpuCores.count : 0));
     float ringR = fmaxf(15.5f, 13.0f + (float)nCores * 0.28f);
+    float coreSmoothK = 1.0f - expf(-dt * 12.0f);
     for (NSUInteger i = 0; i < nCores; i++) {
         float target = 0.0f;
         if (i < self.fastCPUValues.count) target = [self.fastCPUValues[i] floatValue] / 100.0f;
         else if (snap && i < snap.cpuCores.count) target = [snap.cpuCores[i][@"total"] floatValue] / 100.0f;
         target = fminf(1.0f, fmaxf(0.0f, target));
 
-        float prev = self.smoothedCores[i].floatValue;
-        float val = prev + (target - prev) * fminf(1.0f, dt * 10.0f);
-        self.smoothedCores[i] = @(val);
+        float prev = _smoothedCores[i];
+        float val = prev + (target - prev) * coreSmoothK;
+        _smoothedCores[i] = val;
 
         float a = (float)i / (float)nCores * (float)(M_PI * 2.0);
         float px = cosf(a) * ringR, pz = sinf(a) * ringR;
@@ -1466,34 +1587,8 @@ static simd_float4 XRGHeatColor(float t) {
 }
 
 - (void)encodeRibbonsPass:(id<MTLRenderCommandEncoder>)enc {
-    XRGTelemetrySnapshot *snap = self.latestSnapshot;
-    if (!snap) return;
+    if (!self.latestSnapshot) return;
 
-    NSArray *cpuH = snap.cpuHistory ?: @[];
-    NSArray *gpuH = (snap.gpus.count > 0 && snap.gpus[0][@"history"]) ? snap.gpus[0][@"history"] : @[];
-    NSArray *memH = snap.memory[@"history"] ?: @[];
-    NSArray *diskR = snap.disk[@"readHistory"] ?: @[];
-    NSArray *diskW = snap.disk[@"writeHistory"] ?: @[];
-    NSArray *netRx = snap.network[@"rxHistory"] ?: @[];
-    NSArray *netTx = snap.network[@"txHistory"] ?: @[];
-
-    NSMutableArray *diskSum = [NSMutableArray arrayWithCapacity:diskR.count];
-    for (NSUInteger i = 0; i < diskR.count; i++) {
-        double w = (i < diskW.count) ? [diskW[i] doubleValue] : 0.0;
-        [diskSum addObject:@([diskR[i] doubleValue] + w)];
-    }
-    NSMutableArray *netSum = [NSMutableArray arrayWithCapacity:netRx.count];
-    for (NSUInteger i = 0; i < netRx.count; i++) {
-        double t = (i < netTx.count) ? [netTx[i] doubleValue] : 0.0;
-        [netSum addObject:@([netRx[i] doubleValue] + t)];
-    }
-
-    NSArray<NSArray *> *seriesList = @[cpuH, gpuH, memH, diskSum, netSum];
-    float maxVals[5] = {
-        100.0f, 100.0f, 100.0f,
-        fmaxf(1048576.0f, [snap.disk[@"maxBps"] floatValue]),
-        fmaxf(1024.0f, [snap.network[@"maxBps"] floatValue])
-    };
     float zOffsets[5] = {-22.0f, -11.0f, 0.0f, 11.0f, 22.0f};
     simd_float4 cols[5] = {self.fg1Color, self.fg2Color, simd_mix(self.fg1Color, self.fg2Color, 0.5f), self.fg3Color, self.fg1Color};
 
@@ -1504,17 +1599,12 @@ static simd_float4 XRGHeatColor(float t) {
     XRG3DColorVertex crest[XRG_RIBBON_LEN];
 
     for (int s = 0; s < 5; s++) {
-        NSArray *arr = seriesList[s];
-        NSInteger count = (NSInteger)arr.count;
         simd_float4 fillCol = simd_make_float4(cols[s].x, cols[s].y, cols[s].z, 0.36f);
         simd_float4 lineCol = simd_make_float4(cols[s].x, cols[s].y, cols[s].z, 1.0f);
 
         for (int i = 0; i < XRG_RIBBON_LEN; i++) {
             float x = ((float)i / (float)(XRG_RIBBON_LEN - 1) - 0.5f) * 86.0f;
-            NSInteger srcIdx = i - (XRG_RIBBON_LEN - count);
-            float raw = (srcIdx >= 0 && srcIdx < count) ? [arr[(NSUInteger)srcIdx] floatValue] : 0.0f;
-            float norm = fminf(1.0f, fmaxf(0.0f, raw / maxVals[s]));
-            float y = norm * 18.0f;
+            float y = _ribbonNorm[s][i] * 18.0f;
             strip[i * 2 + 0] = (XRG3DColorVertex){ simd_make_float3(x, 0.0f, zOffsets[s]), fillCol };
             strip[i * 2 + 1] = (XRG3DColorVertex){ simd_make_float3(x, y, zOffsets[s]), fillCol };
             crest[i] = (XRG3DColorVertex){ simd_make_float3(x, y + 0.08f, zOffsets[s]), lineCol };

@@ -352,7 +352,7 @@ fragment float4 xrg3dBlurFragment(XRG3DQuadOut in [[stage_in]],
     const float weights[5] = { 0.227027f, 0.1945946f, 0.1216216f, 0.054054f, 0.016216f };
     float3 acc = srcTex.sample(s, in.uv).rgb * weights[0];
     for (int i = 1; i < 5; i++) {
-        float2 off = blur.direction * float(i) * 1.6f;
+        float2 off = blur.direction * float(i) * 1.85f;
         acc += srcTex.sample(s, in.uv + off).rgb * weights[i];
         acc += srcTex.sample(s, in.uv - off).rgb * weights[i];
     }
