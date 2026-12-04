@@ -15,7 +15,7 @@ Open at Login and a universal (Apple silicon + Intel) build. XRG is free softwar
 Download
 --------
 
-Get **XRG-3.3.2.zip** from the [latest release](https://github.com/gravitasse/XRG/releases/latest),
+Get **XRG-3.3.3.zip** from the [latest release](https://github.com/gravitasse/XRG/releases/latest),
 unzip it and move `XRG.app` to Applications.
 
 The app is ad-hoc signed and not notarized, so the first time you open it, right-click `XRG.app` and
@@ -35,8 +35,9 @@ Requirements
 What's new in 3.3
 -----------------
 
-3.3.2 makes **Window → Move & Resize** work and reopens XRG on the display where you left it.
-3.3.1 added **Open at Login**. Everything else below arrived in 3.3.0.
+3.3.3 opens Preferences and the Sensors window on the screen you're working on, in front of other
+apps, and shortens the Temperature menu. 3.3.2 made **Window → Move & Resize** work and reopens XRG on the display
+where you left it. 3.3.1 added **Open at Login**. Everything else below arrived in 3.3.0.
 
 **A modern look**
 - Graphs are drawn with gradient fills, a crisp bright edge on the data and a soft glow in the same
@@ -113,11 +114,12 @@ fixed:
   to be the key window. Every graph's menu now also has Theme, Layout, Preferences and Quit.
 - Weather works again: XRG uses aviationweather.gov's current API, and HTTP errors fall back to the
   second data source instead of being parsed as data.
-- Preferences and the Temperature Sensors window open on the screen you're working on, in front of
+- New in 3.3.3: Preferences and the Temperature Sensors window open on the screen you're working on, in front of
   other apps. They used to open on another display, or behind the active app.
-- The Temperature graph's menu lists 12 sensors and puts the rest in **More Sensors**. Apple silicon
+- New in 3.3.3: the Temperature graph's menu lists 12 sensors and puts the rest in **More Sensors**. Apple silicon
   Macs report hundreds of sensors, which pushed **Open XRG Temperature Preferences…** and **Open
   Temperature Sensors Window…** off the bottom of the screen.
+- New in 3.3.3: the stock graph's **View Detailed Status** links use https.
 - Network Utility (removed in macOS Big Sur) is only offered where it still exists.
 - A line graph with no data no longer writes past the start of its buffer, and the CPU menu no longer
   assumes at least 10 processes.
@@ -150,7 +152,7 @@ Run the unit tests with `Tests/run-tests.sh`.
 Releasing
 ---------
 
-Push a version tag, for example `git tag -a v3.3.3 -m "XRG 3.3.3" && git push origin v3.3.3`. The
+Push a version tag, for example `git tag -a v3.3.4 -m "XRG 3.3.4" && git push origin v3.3.4`. The
 Release workflow (`.github/workflows/release.yml`) runs the tests, builds a universal ad-hoc-signed
 `XRG.app` with the tag as its version and attaches `XRG-<version>.zip` to a GitHub Release. That
 release is what **Check for Updates…** finds.
