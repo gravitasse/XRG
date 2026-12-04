@@ -113,7 +113,11 @@ fixed:
   to be the key window. Every graph's menu now also has Theme, Layout, Preferences and Quit.
 - Weather works again: XRG uses aviationweather.gov's current API, and HTTP errors fall back to the
   second data source instead of being parsed as data.
-- Preferences comes to the front when opened from the window or the menu bar meter.
+- Preferences and the Temperature Sensors window open on the screen you're working on, in front of
+  other apps. They used to open on another display, or behind the active app.
+- The Temperature graph's menu lists 12 sensors and puts the rest in **More Sensors**. Apple silicon
+  Macs report hundreds of sensors, which pushed **Open XRG Temperature Preferences…** and **Open
+  Temperature Sensors Window…** off the bottom of the screen.
 - Network Utility (removed in macOS Big Sur) is only offered where it still exists.
 - A line graph with no data no longer writes past the start of its buffer, and the CPU menu no longer
   assumes at least 10 processes.
