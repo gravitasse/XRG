@@ -28,6 +28,7 @@
 #import "XRGUpdateChecker.h"
 #import "XRGCompat.h"
 #import "XRGGraphWindow.h"
+#import "XRGWindowFrame.h"
 
 @interface XRGAppDelegate ()
 @property (strong) NSArray *preferencesNibObjects;
@@ -53,9 +54,7 @@
     // Settings also change outside Preferences (graph menus, the meter menu, themes, new sensors and
     // disks), so load every pane from the current settings each time the window is shown.
     [self.prefController setUpAllPanels];
-    // XRG is usually not the active app when its window is clicked, so bring Preferences forward.
-    [NSApp activateIgnoringOtherApps:YES];
-    [[self.prefController window] makeKeyAndOrderFront:sender];
+    [self presentWindow:[self.prefController window]];
 }
 
 - (void) showPrefsWithPanel:(NSString *)panelName {
@@ -63,10 +62,8 @@
 
     // Load every pane from the current settings (see showPrefs:).
     [self.prefController setUpAllPanels];
-    // XRG is usually not the active app when its window is clicked, so bring Preferences forward.
-    [NSApp activateIgnoringOtherApps:YES];
-    [[self.prefController window] makeKeyAndOrderFront:self];
-    
+
+    // Pick the pane first: it sets the window's size, which decides where the window fits.
     if ([panelName isEqualTo:@"CPU"])              [self.prefController CPU:self];
     else if ([panelName isEqualTo:@"RAM"])         [self.prefController RAM:self];
     else if ([panelName isEqualTo:@"Temperature"]) [self.prefController Temperature:self];
@@ -76,16 +73,48 @@
     else if ([panelName isEqualTo:@"Stocks"])      [self.prefController Stocks:self];
     else if ([panelName isEqualTo:@"General"])     [self.prefController General:self];
     else if ([panelName isEqualTo:@"Appearance"])  [self.prefController Colors:self];
+
+    [self presentWindow:[self.prefController window]];
 }
 
 - (IBAction)openSensorWindow:(id)sender {
+    [self loadSensorWindowIfNeeded];
+    [self presentWindow:self.sensorWindow];
+    [[NSUserDefaults standardUserDefaults] setBool:YES forKey:XRG_showSensorWindow];
+}
+
+- (void)loadSensorWindowIfNeeded {
     if (!self.sensorViewController) {
         [NSBundle.mainBundle loadNibNamed:@"Sensors" owner:self topLevelObjects:nil];
     }
-
     [self.sensorWindow setLevel:NSNormalWindowLevel];
-    [self.sensorWindow makeKeyAndOrderFront:self];
-    [[NSUserDefaults standardUserDefaults] setBool:YES forKey:XRG_showSensorWindow];
+}
+
+/// The screen the user is working on: the one under the mouse, since they just chose a menu item there.
+- (NSScreen *)screenForPresentedWindows {
+    NSPoint mouse = [NSEvent mouseLocation];
+    for (NSScreen *screen in [NSScreen screens]) {
+        if (NSMouseInRect(mouse, screen.frame, NO)) return screen;
+    }
+    return self.xrgGraphWindow.screen ?: [NSScreen mainScreen];
+}
+
+/// Shows a window the user asked for (Preferences, Sensors) in front of other apps' windows, on the
+/// screen they're working on.  Without this it could open on another display, or behind the active
+/// app: XRG usually isn't the active app when its window or menu bar meter is clicked.
+- (void)presentWindow:(NSWindow *)window {
+    if (!window) return;
+
+    NSScreen *screen = [self screenForPresentedWindows];
+    if (screen) {
+        NSRect frame = XRGFrameForPresenting(window.frame, screen.visibleFrame);
+        if (!NSEqualRects(frame, window.frame)) [window setFrame:frame display:NO];
+    }
+
+    [NSApp activateIgnoringOtherApps:YES];
+    [window makeKeyAndOrderFront:self];
+    // If macOS keeps another app active, the window still goes above that app's windows.
+    [window orderFrontRegardless];
 }
 
 - (BOOL)windowShouldClose:(NSWindow *)sender {
@@ -125,7 +154,9 @@
     }
 
     if ([[NSUserDefaults standardUserDefaults] boolForKey:XRG_showSensorWindow]) {
-        [self openSensorWindow:self];
+        // Reopen it where it was left, without taking focus.
+        [self loadSensorWindowIfNeeded];
+        [self.sensorWindow orderFront:self];
     }
 
     [self addCheckForUpdatesToAppMenu];

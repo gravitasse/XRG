@@ -503,14 +503,14 @@
     
     [NSTask 
         launchedTaskWithLaunchPath:@"/usr/bin/open"
-        arguments:@[[NSMutableString stringWithFormat:@"http://www.google.com/finance?q=%@", [stockObjects[i] symbol]]]
+        arguments:@[[NSString stringWithFormat:@"https://www.google.com/finance?q=%@", [[stockObjects[i] symbol] stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]]]]
     ];
 }
 
 - (void)openDJIA:(NSEvent *)theEvent {
     [NSTask 
         launchedTaskWithLaunchPath:@"/usr/bin/open"
-        arguments:@[@"http://www.google.com/finance?q=%5EDJI"]
+        arguments:@[@"https://www.google.com/finance?q=%5EDJI"]
     ];
 }
 

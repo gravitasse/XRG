@@ -16,6 +16,12 @@ static void expectMoved(NSRect frame, NSRect area, NSRect expected) {
     else { failures++; fprintf(stderr, "FAIL: %s moved inside %s = %s, expected %s\n", NSStringFromRect(frame).UTF8String, NSStringFromRect(area).UTF8String, NSStringFromRect(got).UTF8String, NSStringFromRect(expected).UTF8String); }
 }
 
+static void expectPresented(NSRect frame, NSRect area, NSRect expected) {
+    NSRect got = XRGFrameForPresenting(frame, area);
+    if (NSEqualRects(got, expected)) passes++;
+    else { failures++; fprintf(stderr, "FAIL: %s presented in %s = %s, expected %s\n", NSStringFromRect(frame).UTF8String, NSStringFromRect(area).UTF8String, NSStringFromRect(got).UTF8String, NSStringFromRect(expected).UTF8String); }
+}
+
 static void expectRestorable(NSRect frame, NSArray<NSValue *> *screens, BOOL expected, const char *what) {
     if (XRGFrameIsRestorable(frame, screens) == expected) passes++;
     else { failures++; fprintf(stderr, "FAIL: %s: restorable should be %d\n", what, expected); }
@@ -57,6 +63,14 @@ int main(void) {
         expectMoved(NSMakeRect(100, -900, 300, 600), area, NSMakeRect(100, 0, 300, 600));           // below
         expectMoved(NSMakeRect(-50, -50, 3000, 2000), area, NSMakeRect(0, 0, 2560, 1415));         // bigger than the screen
         expectMoved(NSMakeRect(100, 100, 300, 600), NSMakeRect(-1440, -593, 1440, 2535), NSMakeRect(-300, 100, 300, 600));  // onto a screen left of the main one
+
+        // Showing Preferences or Sensors on the screen the user is working on
+        NSRect left = NSMakeRect(-1440, -593, 1440, 2535);
+        expectPresented(NSMakeRect(632, 551, 397, 330), left, NSMakeRect(-919, 510, 397, 330));     // on the other screen: centered here
+        expectPresented(NSMakeRect(-1135, 543, 397, 330), left, NSMakeRect(-1135, 543, 397, 330));  // already here: left alone
+        expectPresented(NSMakeRect(-300, 543, 397, 330), left, NSMakeRect(-397, 543, 397, 330));    // mostly here: moved fully onto it
+        expectPresented(NSMakeRect(-1278, -700, 780, 600), left, NSMakeRect(-1278, -593, 780, 600)); // middle here, bottom below it
+        expectPresented(NSMakeRect(5000, 5000, 3000, 3000), area, NSMakeRect(0, 0, 2560, 1415));    // bigger than the screen
     }
     printf("%d passed, %d failed\n", passes, failures);
     return failures == 0 ? 0 : 1;

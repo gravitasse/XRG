@@ -459,12 +459,20 @@
     [parentWindow mouseUp:theEvent];
 }
 
+// How many sensor readings the context menu lists before the rest go in a "More Sensors" submenu.
+static const NSInteger XRGTemperatureMenuSensorLimit = 12;
+
 - (NSMenu *)menuForEvent:(NSEvent *)theEvent {
     NSMenu *myMenu = [[NSMenu alloc] initWithTitle:@"Temperature View"];
     NSMenuItem *tMI;
 
     NSArray *locations = [[XRGTemperatureMiner shared] locationKeysIncludingUnknown:[XRGTemperatureView showUnknownSensors]];
-    int i;    
+    // Apple silicon Macs report hundreds of sensors.  Listing them all made a menu taller than the
+    // screen, with Preferences and the Sensors window at the very bottom, so only the first few are
+    // listed here and the rest go in a submenu.
+    NSMenu *moreSensors = [[NSMenu alloc] initWithTitle:@"More Sensors"];
+    NSInteger listed = 0;
+    int i;
     for (i = 0; i < [locations count]; i++) {
         XRGSensorData *sensor = [[XRGTemperatureMiner shared] sensorForLocation:locations[i]];
 
@@ -489,9 +497,16 @@
 																	action:@selector(emptyEvent:) 
 															 keyEquivalent:@""];
 
+        [(listed < XRGTemperatureMenuSensorLimit ? myMenu : moreSensors) addItem:tMI];
+        listed++;
+    }
+
+    if (moreSensors.numberOfItems > 0) {
+        tMI = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:@"More Sensors (%ld)", (long)moreSensors.numberOfItems] action:nil keyEquivalent:@""];
+        tMI.submenu = moreSensors;
         [myMenu addItem:tMI];
     }
-        
+
     [myMenu addItem:[NSMenuItem separatorItem]];
 
     tMI = [[NSMenuItem alloc] initWithTitle:@"Reset Graph" action:@selector(clearData:) keyEquivalent:@""];
