@@ -15,7 +15,7 @@ Open at Login and a universal (Apple silicon + Intel) build. XRG is free softwar
 Download
 --------
 
-Get **XRG-3.3.1.zip** from the [latest release](https://github.com/gravitasse/XRG/releases/latest),
+Get **XRG-3.3.2.zip** from the [latest release](https://github.com/gravitasse/XRG/releases/latest),
 unzip it and move `XRG.app` to Applications.
 
 The app is ad-hoc signed and not notarized, so the first time you open it, right-click `XRG.app` and
@@ -35,7 +35,8 @@ Requirements
 What's new in 3.3
 -----------------
 
-3.3.1 adds **Open at Login**. Everything else below arrived in 3.3.0.
+3.3.2 makes **Window → Move & Resize** work and reopens XRG on the display where you left it.
+3.3.1 added **Open at Login**. Everything else below arrived in 3.3.0.
 
 **A modern look**
 - Graphs are drawn with gradient fills, a crisp bright edge on the data and a soft glow in the same
@@ -67,7 +68,7 @@ What's new in 3.3
 - Right-click → **Layout** switches between Vertical (stacked) and Horizontal (side by side) and shows
   or hides individual graphs.
 - Drag anywhere inside the window to move it. Double-click the title to collapse it.
-- On macOS 15 and later, **Window → Fill**, **Center** and every **Window → Move & Resize** item
+- New in 3.3.2: on macOS 15 and later, **Window → Fill**, **Center** and every **Window → Move & Resize** item
   (halves, quarters, Arrange, Return to Previous Size) work on the XRG window. They're unavailable
   while the window is collapsed to its title.
 - XRG reopens where you left it, including on a second display. If that display isn't connected, the
@@ -145,7 +146,7 @@ Run the unit tests with `Tests/run-tests.sh`.
 Releasing
 ---------
 
-Push a version tag, for example `git tag -a v3.3.2 -m "XRG 3.3.2" && git push origin v3.3.2`. The
+Push a version tag, for example `git tag -a v3.3.3 -m "XRG 3.3.3" && git push origin v3.3.3`. The
 Release workflow (`.github/workflows/release.yml`) runs the tests, builds a universal ad-hoc-signed
 `XRG.app` with the tag as its version and attaches `XRG-<version>.zip` to a GitHub Release. That
 release is what **Check for Updates…** finds.
